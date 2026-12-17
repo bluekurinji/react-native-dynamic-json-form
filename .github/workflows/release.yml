@@ -1,6 +1,9 @@
-# Publishes to npm when a version tag (v1.2.3) is pushed.
+# Stages a release on npm when a version tag (v1.2.3) is pushed.
 # Uses npm Trusted Publishing (OIDC): no token is stored. The package's npm settings
 # must list this repository and the workflow file release.yml as a trusted publisher.
+# The staged version is not public until a maintainer approves it with 2FA:
+#   npm stage list react-native-dynamic-json-form  ->  npm stage approve <stage-id>
+# or the "Staged Packages" tab on npmjs.com.
 name: Release
 
 on:
@@ -25,8 +28,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           registry-url: https://registry.npmjs.org
-      - name: Use npm 11 (trusted publishing needs npm >= 11.5.1)
-        run: npm install -g npm@^11.5.1 && npm --version
+      - name: Use npm 11 (staged publishing needs npm >= 11.15.0)
+        run: npm install -g npm@^11.15.0 && npm --version
       - name: Install
         run: npm ci
       - name: Check the tag matches package.json
@@ -35,5 +38,5 @@ jobs:
         run: npm test -- --ci
       - name: Build
         run: npm run build
-      - name: Publish
-        run: npm publish --provenance --access public
+      - name: Stage for publishing (approve on npmjs.com with 2FA)
+        run: npm stage publish --provenance --access public
