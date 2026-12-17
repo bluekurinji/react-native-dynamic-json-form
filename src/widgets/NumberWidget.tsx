@@ -15,7 +15,18 @@ export function parseNumber(text: string): unknown {
   return NUMBER.test(trimmed) ? Number(trimmed) : text;
 }
 
-/** A text box for numbers and whole numbers (`integer`), with the number keyboard. */
+/**
+ * Whether the schema lets the value go below zero. The number and decimal pads have no minus
+ * key on iOS, and on Android they are not signed, so such fields need the `numeric` keyboard.
+ */
+export function allowsNegative(schema: WidgetProps['schema']): boolean {
+  const { minimum, exclusiveMinimum } = schema;
+  if (typeof minimum === 'number' && minimum >= 0) return false;
+  if (typeof exclusiveMinimum === 'number' && exclusiveMinimum >= 0) return false;
+  return true;
+}
+
+/** A text box for numbers and whole numbers (`integer`), with a number keyboard. */
 export function NumberWidget(props: WidgetProps) {
   const {
     name,
@@ -33,11 +44,19 @@ export function NumberWidget(props: WidgetProps) {
     description,
     widget,
     field,
+    schema,
     theme,
     inputRef,
   } = props;
   const inactive = disabled || readonly;
   const whole = widget === 'integer' || field.type === 'integer';
+  // inputMode wins over keyboardType in React Native and has no signed variant, so it is only
+  // set for fields that cannot be negative.
+  const keyboard = allowsNegative(schema)
+    ? ({ keyboardType: 'numeric' } as const)
+    : whole
+      ? ({ keyboardType: 'number-pad', inputMode: 'numeric' } as const)
+      : ({ keyboardType: 'decimal-pad', inputMode: 'decimal' } as const);
   // Keep what was typed ("1." or "-") while it maps to the same value as the form holds.
   const [text, setText] = useState(() => toDisplayText(value));
   const shown = Object.is(parseNumber(text), value) ? text : toDisplayText(value);
@@ -61,8 +80,7 @@ export function NumberWidget(props: WidgetProps) {
           onChange(parseNumber(next));
         }}
         onBlur={onBlur}
-        keyboardType={whole ? 'number-pad' : 'decimal-pad'}
-        inputMode={whole ? 'numeric' : 'decimal'}
+        {...keyboard}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.mutedText}
         editable={!inactive}

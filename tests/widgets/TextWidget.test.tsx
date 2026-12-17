@@ -28,6 +28,22 @@ describe('TextWidget', () => {
     expect(screen.getByTestId('field-input')).toHaveDisplayValue('{"a":1}');
   });
 
+  it('trims an email, such as the space a keyboard suggestion adds', async () => {
+    const props = widgetProps({ widget: 'email' });
+    await render(<TextWidget {...props} />);
+    await fireEvent.changeText(screen.getByTestId('field-input'), ' zoe@example.com ');
+    expect(props.onChange).toHaveBeenLastCalledWith('zoe@example.com');
+    await fireEvent.changeText(screen.getByTestId('field-input'), '  ');
+    expect(props.onChange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('keeps spaces in other text', async () => {
+    const props = widgetProps();
+    await render(<TextWidget {...props} />);
+    await fireEvent.changeText(screen.getByTestId('field-input'), ' two words ');
+    expect(props.onChange).toHaveBeenLastCalledWith(' two words ');
+  });
+
   it('changes the value, gives undefined when emptied, and reports blur', async () => {
     const props = widgetProps();
     await render(<TextWidget {...props} />);

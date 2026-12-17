@@ -30,7 +30,10 @@ const VARIANTS: Record<string, TextInputProps> = {
   time: { placeholder: 'HH:MM:SSZ', autoCorrect: false, autoCapitalize: 'none' },
 };
 
-/** A text box. An empty box gives `undefined`, so `required` applies. */
+/**
+ * A text box. An empty box gives `undefined`, so `required` applies. The email box drops
+ * spaces at either end, such as the one Android keyboards add after a suggestion.
+ */
 export function TextWidget(props: WidgetProps) {
   const {
     name,
@@ -73,7 +76,8 @@ export function TextWidget(props: WidgetProps) {
         testID={`${name}-input`}
         value={text}
         onChangeText={(next) => {
-          onChange(next === '' ? undefined : next);
+          const text = widget === 'email' ? next.trim() : next;
+          onChange(text === '' ? undefined : text);
         }}
         onBlur={onBlur}
         placeholder={placeholder ?? variant.placeholder}

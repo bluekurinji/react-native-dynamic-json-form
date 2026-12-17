@@ -68,6 +68,14 @@ export function BookingForm() {
 Use a ref (`SchemaFormRef`) for `submit()`, `reset()` and `getValues()`. For full control,
 use the `useSchemaForm` hook, which returns the React Hook Form instance and the fields.
 
+### What the form does with your data
+
+- `formData` is read the way the widgets read typed text: `"42"` in a number field is `42`,
+  `"true"` in a boolean field is `true`, and `""` in a text field is an empty box.
+- `onSubmit` gets the values without `undefined`, without optional nested objects left empty, and
+  without keys an object's schema forbids (`additionalProperties: false`).
+- Email fields drop spaces at either end. An empty-string choice is shown as `(empty)`.
+
 ## Core functions
 
 The core functions work without React, from the main entry or from
