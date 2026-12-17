@@ -1,40 +1,41 @@
 name: CI
 
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: ['**']
+  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - name: Install
+        run: npm ci
       - name: Lint
         run: npm run lint
       - name: Format
         run: npm run format:check
       - name: Type check
         run: npm run typecheck
-      - name: Unit tests with coverage gate
+      - name: Test
         run: npm test -- --ci
       - name: Build
         run: npm run build
-      - name: Hermes compile check (library, Ajv and Ajv's generated code)
+      - name: Hermes compile check
         run: npm run check:hermes
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage
