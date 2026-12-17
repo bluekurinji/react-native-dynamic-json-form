@@ -1,5 +1,6 @@
 # Publishes to npm when a version tag (v1.2.3) is pushed.
-# Needs the NPM_TOKEN repository secret (npm granular access token).
+# Uses npm Trusted Publishing (OIDC): no token is stored. The package's npm settings
+# must list this repository and the workflow file release.yml as a trusted publisher.
 name: Release
 
 on:
@@ -8,7 +9,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance
+  id-token: write # OIDC for npm trusted publishing and provenance
 
 concurrency:
   group: release-${{ github.ref }}
@@ -24,6 +25,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           registry-url: https://registry.npmjs.org
+      - name: Use npm 11 (trusted publishing needs npm >= 11.5.1)
+        run: npm install -g npm@^11.5.1 && npm --version
       - name: Install
         run: npm ci
       - name: Check the tag matches package.json
@@ -34,5 +37,3 @@ jobs:
         run: npm run build
       - name: Publish
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
