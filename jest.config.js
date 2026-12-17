@@ -24,7 +24,14 @@ module.exports = {
       displayName: 'react',
       preset: '@react-native/jest-preset',
       roots: ['<rootDir>/tests'],
-      testMatch: ['<rootDir>/tests/{react,widgets}/**/*.test.{ts,tsx}'],
+      testMatch: ['<rootDir>/tests/{react,widgets,examples}/**/*.test.{ts,tsx}'],
+      // The example forms import the package by name; tests run them against the source,
+      // with the library's single copy of React, React Native and React Hook Form.
+      moduleNameMapper: {
+        '^react-native-dynamic-json-form$': '<rootDir>/src/index.ts',
+        '^(react|react-native|react-hook-form)$': '<rootDir>/node_modules/$1',
+        '^react/(jsx-runtime|jsx-dev-runtime)$': '<rootDir>/node_modules/react/$1',
+      },
       transformIgnorePatterns: [
         'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@testing-library)/)',
       ],

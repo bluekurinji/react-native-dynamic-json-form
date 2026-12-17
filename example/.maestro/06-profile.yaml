@@ -1,0 +1,34 @@
+appId: host.exp.exponent
+name: 6. Edit-profile form (prefilled server data)
+tags: [forms]
+---
+- runFlow: { file: subflows/open-form.yaml, env: { FORM: profile } }
+
+# Prefilled values show in their widgets: "42" as a number, "true" as a ticked box.
+- assertVisible: { id: id-input, text: 'usr_123', enabled: false }
+- assertVisible: { id: age-input, text: '42' }
+- scrollUntilVisible: { element: { id: newsletter-input } }
+- assertVisible: { id: newsletter-input, checked: true }
+- scrollUntilVisible: { element: { id: plan-input } }
+- assertVisible: { id: plan-input, enabled: false }
+
+# Only the visibly wrong value blocks: the impossible date.
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Blocked: birthday' }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: birthday, TEXT: '1990-02-28', DIRECTION: UP } }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Submitted' }
+- assertVisible: { id: out-age, text: 'age=42' }
+- assertVisible: { id: out-height, text: 'height=1\.7' }
+- assertVisible: { id: out-newsletter, text: 'newsletter=true' }
+- assertVisible: { id: out-plan, text: 'plan="pro"' }
+- assertNotVisible: { id: out-website }
+
+# Reset restores the prefilled values and clears errors.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: age, TEXT: '12', DIRECTION: UP } }
+- assertVisible: { id: age-error }
+- scrollUntilVisible: { element: { id: reset } }
+- tapOn: { id: reset }
+- scrollUntilVisible: { element: { id: age-input }, direction: UP }
+- assertVisible: { id: age-input, text: '42' }
+- assertNotVisible: { id: age-error }

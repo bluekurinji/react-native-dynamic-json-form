@@ -8,8 +8,10 @@ import {
   type UiSchema,
 } from 'react-native-dynamic-json-form';
 import { runAjvCheck } from '../scripts/hermes/runAjvCheck';
+import { FormScreen } from './forms/FormScreen';
+import { testForms } from './forms';
 
-/** Every widget available in milestone 2, plus the ones the text widget stands in for. */
+/** Every built-in widget, plus the names the text widget stands in for. */
 const widgetsSchema: JSONSchema = {
   type: 'object',
   required: ['name', 'cabin', 'terms'],
@@ -77,45 +79,99 @@ const flightUi: UiSchema = {
   cabin: { 'ui:widget': 'radio' },
 };
 
-type Screen = 'widgets' | 'flight' | 'hermes';
+type Screen = 'widgets' | 'flight' | 'hermes' | (typeof testForms)[number]['key'];
+
+const demos: readonly (readonly [Screen, string])[] = [
+  ['widgets', 'Widgets'],
+  ['flight', 'Flight search'],
+  ['hermes', 'Engine check'],
+];
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('widgets');
+  const [screen, setScreen] = useState<Screen | null>(null);
+  const testForm = testForms.find((form) => form.key === screen);
   return (
     <View style={styles.app}>
       <StatusBar style="auto" />
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {(
-          [
-            ['widgets', 'Widgets'],
-            ['flight', 'Flight search'],
-            ['hermes', 'Engine check'],
-          ] as const
-        ).map(([key, label]) => (
+      {screen === null ? (
+        <ScrollView contentContainerStyle={styles.content} testID="home">
+          <Text style={styles.heading}>Dynamic JSON Form</Text>
+          <Text style={styles.section}>Test forms</Text>
+          {testForms.map((form) => (
+            <MenuItem
+              key={form.key}
+              id={form.key}
+              label={form.title}
+              onPress={() => {
+                setScreen(form.key);
+              }}
+            />
+          ))}
+          <Text style={styles.section}>Demos</Text>
+          {demos.map(([key, label]) => (
+            <MenuItem
+              key={key}
+              id={key}
+              label={label}
+              onPress={() => {
+                setScreen(key);
+              }}
+            />
+          ))}
+        </ScrollView>
+      ) : (
+        <>
           <Pressable
-            key={key}
-            testID={`tab-${key}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: screen === key }}
+            testID="back"
+            accessibilityRole="button"
+            accessibilityLabel="Back"
             onPress={() => {
-              setScreen(key);
+              setScreen(null);
             }}
-            style={[styles.tab, screen === key && styles.tabSelected]}
+            style={styles.back}
           >
-            <Text style={[styles.tabText, screen === key && styles.tabTextSelected]}>{label}</Text>
+            <Text style={styles.backText}>‹ Back</Text>
           </Pressable>
-        ))}
-      </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {screen === 'widgets' ? (
-          <FormDemo key="widgets" schema={widgetsSchema} uiSchema={widgetsUi} submitLabel="Save" />
-        ) : null}
-        {screen === 'flight' ? (
-          <FormDemo key="flight" schema={flightSchema} uiSchema={flightUi} submitLabel="Search" />
-        ) : null}
-        {screen === 'hermes' ? <EngineCheck /> : null}
-      </ScrollView>
+          <ScrollView
+            testID="screen"
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
+            {testForm ? <FormScreen key={testForm.key} form={testForm} /> : null}
+            {screen === 'widgets' ? (
+              <FormDemo
+                key="widgets"
+                schema={widgetsSchema}
+                uiSchema={widgetsUi}
+                submitLabel="Save"
+              />
+            ) : null}
+            {screen === 'flight' ? (
+              <FormDemo
+                key="flight"
+                schema={flightSchema}
+                uiSchema={flightUi}
+                submitLabel="Search"
+              />
+            ) : null}
+            {screen === 'hermes' ? <EngineCheck /> : null}
+          </ScrollView>
+        </>
+      )}
     </View>
+  );
+}
+
+function MenuItem({ id, label, onPress }: { id: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      testID={`open-${id}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.menuItem}
+    >
+      <Text style={styles.menuText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -182,11 +238,11 @@ function EngineCheck() {
 
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: '#ffffff', paddingTop: Platform.OS === 'web' ? 0 : 48 },
-  tabs: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#dddddd' },
-  tab: { flex: 1, padding: 12, alignItems: 'center' },
-  tabSelected: { borderBottomWidth: 3, borderColor: '#0b57d0' },
-  tabText: { color: '#5f6368', fontSize: 15 },
-  tabTextSelected: { color: '#0b57d0', fontWeight: '600' },
+  section: { fontSize: 14, color: '#5f6368', marginTop: 16, marginBottom: 4 },
+  menuItem: { paddingVertical: 14, borderBottomWidth: 1, borderColor: '#eeeeee' },
+  menuText: { fontSize: 16, color: '#0b57d0' },
+  back: { paddingHorizontal: 20, paddingVertical: 12 },
+  backText: { fontSize: 16, color: '#0b57d0' },
   content: { padding: 20, maxWidth: 640, width: '100%', alignSelf: 'center' },
   heading: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
   result: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13 },

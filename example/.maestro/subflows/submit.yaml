@@ -1,0 +1,12 @@
+# Presses the form's submit button and waits for the status line.
+appId: host.exp.exponent
+---
+- scrollUntilVisible:
+    element:
+      id: submit
+    centerElement: true
+- tapOn:
+    id: submit
+- scrollUntilVisible:
+    element:
+      id: status

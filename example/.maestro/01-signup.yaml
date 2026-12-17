@@ -1,0 +1,39 @@
+appId: host.exp.exponent
+name: 1. Sign-up form (text edge cases)
+tags: [forms]
+---
+- runFlow: { file: subflows/open-form.yaml, env: { FORM: signup } }
+
+# An empty submit marks every required field, and no optional one.
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Blocked: fullName, email, username, password, terms' }
+- assertNotVisible: { id: bio-error }
+- assertNotVisible: { id: phone-error }
+
+# A name of only spaces gets the custom message.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: fullName, TEXT: '    ', DIRECTION: UP } }
+- assertVisible: { id: fullName-error, text: 'Name cannot be blank' }
+
+# Custom pattern messages.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: username, TEXT: 'Zoe' } }
+- assertVisible: { id: username-error, text: 'Lowercase letters, digits and _ only \(3–16\)' }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: password, TEXT: 'abcdefgh' } }
+- assertVisible: { id: password-error, text: 'Use at least one letter and one digit' }
+
+# Valid data: non-ASCII name, an email with the trailing space a keyboard suggestion adds,
+# and an optional phone typed then cleared.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: fullName, TEXT: 'Zoë Ng', DIRECTION: UP } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: email, TEXT: 'zoe@example.com ' } }
+- assertNotVisible: { id: email-error }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: username, TEXT: 'zoe_ng' } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: password, TEXT: 'abc12345' } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: phone, TEXT: '4035550100' } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: phone, TEXT: '' } }
+- scrollUntilVisible: { element: { id: terms-input } }
+- tapOn: { id: terms-input }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Submitted' }
+- assertVisible: { id: out-fullName, text: 'fullName="Zoë Ng"' }
+- assertVisible: { id: out-email, text: 'email="zoe@example\.com"' }
+- assertNotVisible: { id: out-phone }
+- assertNotVisible: { id: out-bio }

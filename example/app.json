@@ -7,6 +7,14 @@
     "userInterfaceStyle": "automatic",
     "platforms": ["android", "ios", "web"],
     "plugins": ["expo-status-bar"],
-    "web": { "bundler": "metro" }
+    "web": {
+      "bundler": "metro"
+    },
+    "android": {
+      "package": "dev.dynamicjsonform.example"
+    },
+    "ios": {
+      "bundleIdentifier": "dev.dynamicjsonform.example"
+    }
   }
 }

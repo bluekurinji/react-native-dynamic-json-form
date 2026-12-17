@@ -1,0 +1,20 @@
+appId: host.exp.exponent
+name: 5. Survey form (unsupported schema parts)
+tags: [forms]
+---
+- runFlow: { file: subflows/open-form.yaml, env: { FORM: survey } }
+
+# Supported fields render; the rest are skipped and listed.
+- assertVisible: { id: name-input, text: 'Prefilled' }
+- assertNotVisible: { id: kids-input }
+- assertNotVisible: { id: photo-input }
+- scrollUntilVisible: { element: { id: unsupported } }
+- assertVisible: { id: unsupported, text: 'Skipped: \d+' }
+
+# Skipped rules (required array, if/then) and the extra prefilled key do not block submit.
+- runFlow: { file: subflows/pick.yaml, env: { FIELD: country, LABEL: 'CA', DIRECTION: UP } }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Submitted' }
+- assertVisible: { id: out-name, text: 'name="Prefilled"' }
+- assertVisible: { id: out-country, text: 'country="CA"' }
+- assertNotVisible: { id: out-legacyId }
