@@ -1,0 +1,94 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FieldShell, accessibilityHint } from './FieldShell';
+import type { WidgetProps } from './types';
+
+/** A box with a tick for a boolean. Each press validates straight away. */
+export function CheckboxWidget(props: WidgetProps) {
+  const {
+    name,
+    value,
+    onChange,
+    onBlur,
+    label,
+    error,
+    disabled,
+    readonly,
+    required,
+    help,
+    description,
+    theme,
+    inputRef,
+  } = props;
+  const checked = value === true;
+  const inactive = disabled || readonly;
+  const size = 24;
+
+  return (
+    <FieldShell
+      name={name}
+      label={label}
+      required={required}
+      description={description}
+      help={help}
+      error={error}
+      theme={theme}
+      showLabel={false}
+    >
+      <Pressable
+        ref={inputRef}
+        testID={`${name}-input`}
+        accessibilityRole="checkbox"
+        accessibilityLabel={label}
+        accessibilityHint={accessibilityHint(help, error)}
+        accessibilityState={{ checked, disabled: inactive }}
+        disabled={inactive}
+        onPress={() => {
+          onChange(!checked);
+          onBlur();
+        }}
+        hitSlop={8}
+        style={[styles.row, { minHeight: 44 }]}
+      >
+        <View
+          style={[
+            styles.box,
+            {
+              width: size,
+              height: size,
+              borderRadius: theme.radius / 2,
+              borderColor: error ? theme.colors.error : theme.colors.border,
+              backgroundColor: checked
+                ? theme.colors.primary
+                : inactive
+                  ? theme.colors.disabled
+                  : theme.colors.inputBackground,
+              marginRight: theme.spacing.sm,
+            },
+          ]}
+        >
+          {checked ? (
+            <Text
+              style={{ color: theme.colors.onPrimary, fontSize: size * 0.7, lineHeight: size }}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            >
+              ✓
+            </Text>
+          ) : null}
+        </View>
+        <Text
+          testID={`${name}-label`}
+          style={{ color: theme.colors.text, fontSize: theme.fontSize.label, flexShrink: 1 }}
+        >
+          {label}
+          {required ? ' *' : ''}
+        </Text>
+      </Pressable>
+    </FieldShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  box: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+});

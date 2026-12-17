@@ -1,0 +1,180 @@
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { OptionValue } from '../core/types';
+import { FieldShell, accessibilityHint, inputStyle } from './FieldShell';
+import type { WidgetProps } from './types';
+
+/**
+ * A button that opens a list of choices. Plain React Native (a Modal), so it works the same
+ * on Android, iOS and web, with no native picker to install.
+ */
+export function SelectWidget(props: WidgetProps) {
+  const {
+    name,
+    value,
+    onChange,
+    onBlur,
+    label,
+    error,
+    disabled,
+    readonly,
+    required,
+    placeholder,
+    help,
+    description,
+    options = [],
+    theme,
+    inputRef,
+  } = props;
+  const [open, setOpen] = useState(false);
+  const inactive = disabled || readonly;
+  const selected = options.find((option) => Object.is(option.value, value));
+  const shown = selected?.label ?? placeholder ?? 'Select…';
+
+  const close = () => {
+    setOpen(false);
+    onBlur();
+  };
+  const choose = (next: OptionValue | undefined) => {
+    onChange(next);
+    close();
+  };
+
+  return (
+    <FieldShell
+      name={name}
+      label={label}
+      required={required}
+      description={description}
+      help={help}
+      error={error}
+      theme={theme}
+    >
+      <Pressable
+        ref={inputRef}
+        testID={`${name}-input`}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${selected ? selected.label : 'not selected'}`}
+        accessibilityHint={accessibilityHint(help, error)}
+        accessibilityState={{ disabled: inactive, expanded: open }}
+        disabled={inactive}
+        onPress={() => {
+          setOpen(true);
+        }}
+        style={[inputStyle(theme, Boolean(error), inactive), styles.button]}
+      >
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            fontSize: theme.fontSize.input,
+            color: selected ? theme.colors.text : theme.colors.mutedText,
+          }}
+        >
+          {shown}
+        </Text>
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          style={{ color: theme.colors.mutedText, fontSize: theme.fontSize.input }}
+        >
+          ▾
+        </Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <Pressable
+          testID={`${name}-backdrop`}
+          accessibilityLabel="Close"
+          accessibilityRole="button"
+          style={styles.backdrop}
+          onPress={close}
+        >
+          <View
+            testID={`${name}-options`}
+            accessibilityViewIsModal
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: theme.colors.background,
+                borderRadius: theme.radius,
+                padding: theme.spacing.sm,
+              },
+            ]}
+            onStartShouldSetResponder={() => true}
+          >
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: theme.colors.text,
+                fontSize: theme.fontSize.label,
+                fontWeight: '600',
+                padding: theme.spacing.sm,
+              }}
+            >
+              {label}
+            </Text>
+            <ScrollView>
+              {options.map((option, index) => {
+                const isSelected = option === selected;
+                return (
+                  <Pressable
+                    key={`${index}-${String(option.value)}`}
+                    testID={`${name}-option-${index}`}
+                    accessibilityRole="radio"
+                    accessibilityLabel={option.label}
+                    accessibilityState={{ selected: isSelected, checked: isSelected }}
+                    onPress={() => {
+                      choose(option.value);
+                    }}
+                    style={{
+                      minHeight: 44,
+                      justifyContent: 'center',
+                      paddingHorizontal: theme.spacing.md,
+                      borderRadius: theme.radius,
+                      backgroundColor: isSelected ? theme.colors.primary : 'transparent',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: theme.fontSize.input,
+                        color: isSelected ? theme.colors.onPrimary : theme.colors.text,
+                      }}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {!required && selected ? (
+                <Pressable
+                  testID={`${name}-clear`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Clear ${label}`}
+                  onPress={() => {
+                    choose(undefined);
+                  }}
+                  style={{ minHeight: 44, justifyContent: 'center', padding: theme.spacing.md }}
+                >
+                  <Text style={{ fontSize: theme.fontSize.input, color: theme.colors.mutedText }}>
+                    Clear
+                  </Text>
+                </Pressable>
+              ) : null}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </FieldShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { flexDirection: 'row', alignItems: 'center' },
+  backdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  sheet: { maxHeight: '80%', width: '100%', maxWidth: 480, alignSelf: 'center' },
+});

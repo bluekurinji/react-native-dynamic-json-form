@@ -1,0 +1,86 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { TextWidget } from '../../src/widgets/TextWidget';
+import { widgetProps } from './helpers';
+
+describe('TextWidget', () => {
+  it('renders the label, help, description and required mark', async () => {
+    await render(
+      <TextWidget
+        {...widgetProps({ required: true, help: 'Airport code', description: 'Where from' })}
+      />,
+    );
+    expect(screen.getByTestId('field-label')).toHaveTextContent('Field *');
+    expect(screen.getByText('Airport code')).toBeOnTheScreen();
+    expect(screen.getByText('Where from')).toBeOnTheScreen();
+  });
+
+  it('shows the value', async () => {
+    await render(<TextWidget {...widgetProps({ value: 'YYC' })} />);
+    expect(screen.getByTestId('field-input')).toHaveDisplayValue('YYC');
+  });
+
+  it('shows numbers, nothing for null, and JSON for other values', async () => {
+    const { rerender } = await render(<TextWidget {...widgetProps({ value: 12 })} />);
+    expect(screen.getByTestId('field-input')).toHaveDisplayValue('12');
+    await rerender(<TextWidget {...widgetProps({ value: null })} />);
+    expect(screen.getByTestId('field-input')).toHaveDisplayValue('');
+    await rerender(<TextWidget {...widgetProps({ value: { a: 1 } })} />);
+    expect(screen.getByTestId('field-input')).toHaveDisplayValue('{"a":1}');
+  });
+
+  it('changes the value, gives undefined when emptied, and reports blur', async () => {
+    const props = widgetProps();
+    await render(<TextWidget {...props} />);
+    const input = screen.getByTestId('field-input');
+    await fireEvent.changeText(input, 'YYZ');
+    expect(props.onChange).toHaveBeenLastCalledWith('YYZ');
+    await fireEvent.changeText(input, '');
+    expect(props.onChange).toHaveBeenLastCalledWith(undefined);
+    await fireEvent(input, 'blur');
+    expect(props.onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the error as an alert and in the hint', async () => {
+    await render(<TextWidget {...widgetProps({ error: 'Required', help: 'Code' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Required');
+    expect(screen.getByTestId('field-input').props.accessibilityHint).toBe('Code. Required');
+  });
+
+  it.each([['disabled'], ['readonly']] as const)('cannot be edited when %s', async (flag) => {
+    await render(<TextWidget {...widgetProps({ [flag]: true })} />);
+    expect(screen.getByTestId('field-input')).toBeDisabled();
+  });
+
+  it('has an accessibility label', async () => {
+    await render(<TextWidget {...widgetProps()} />);
+    expect(screen.getByLabelText('Field')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['email', 'keyboardType', 'email-address'],
+    ['phone', 'keyboardType', 'phone-pad'],
+    ['password', 'secureTextEntry', true],
+    ['textarea', 'multiline', true],
+    ['date', 'placeholder', 'YYYY-MM-DD'],
+    ['time', 'placeholder', 'HH:MM:SSZ'],
+  ])('stands in for %s', async (widget, prop, expected) => {
+    await render(<TextWidget {...widgetProps({ widget })} />);
+    expect(screen.getByTestId('field-input').props[prop]).toBe(expected);
+  });
+
+  it('uses maxLength, placeholder and autofocus', async () => {
+    await render(
+      <TextWidget
+        {...widgetProps({
+          schema: { type: 'string', maxLength: 3 },
+          placeholder: 'YYC',
+          autofocus: true,
+        })}
+      />,
+    );
+    const input = screen.getByTestId('field-input');
+    expect(input.props.maxLength).toBe(3);
+    expect(input.props.placeholder).toBe('YYC');
+    expect(input.props.autoFocus).toBe(true);
+  });
+});

@@ -1,0 +1,110 @@
+{
+  "name": "react-native-dynamic-json-form",
+  "version": "0.1.0",
+  "description": "Render complete, validated forms from standard JSON Schema in React Native (Android, iOS and web).",
+  "license": "MIT",
+  "keywords": [
+    "react-native",
+    "react-native-web",
+    "json-schema",
+    "form",
+    "react-hook-form",
+    "ajv"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bluekurinji/react-native-dynamic-json-form.git"
+  },
+  "homepage": "https://github.com/bluekurinji/react-native-dynamic-json-form#readme",
+  "bugs": {
+    "url": "https://github.com/bluekurinji/react-native-dynamic-json-form/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./core": {
+      "import": {
+        "types": "./dist/core/index.d.mts",
+        "default": "./dist/core/index.mjs"
+      },
+      "require": {
+        "types": "./dist/core/index.d.ts",
+        "default": "./dist/core/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.build.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "jest --coverage",
+    "test:watch": "jest --watch",
+    "prepublishOnly": "npm run build",
+    "check:hermes": "node scripts/hermes/check.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-hook-form": "^7.55.0",
+    "react-native": ">=0.72"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@react-native/babel-preset": "^0.88.2",
+    "@react-native/jest-preset": "^0.88.2",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "~19.3.0",
+    "babel-jest": "^30.5.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.3",
+    "react": "^19.3.0",
+    "react-hook-form": "^7.93.0",
+    "react-native": "^0.88.2",
+    "test-renderer": "^1.3.3",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "typesVersions": {
+    "*": {
+      "core": [
+        "./dist/core/index.d.ts"
+      ]
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

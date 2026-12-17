@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Dynamic JSON Form",
+    "slug": "react-native-dynamic-json-form-example",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android", "ios", "web"],
+    "plugins": ["expo-status-bar"],
+    "web": { "bundler": "metro" }
+  }
+}

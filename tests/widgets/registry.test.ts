@@ -1,0 +1,35 @@
+import {
+  CheckboxWidget,
+  NumberWidget,
+  SelectWidget,
+  TextWidget,
+  builtInWidgets,
+  resolveWidget,
+  widgetStandIns,
+} from '../../src/widgets';
+
+describe('resolveWidget', () => {
+  it('finds the built-in widgets', () => {
+    expect(resolveWidget('text')).toBe(TextWidget);
+    expect(resolveWidget('number')).toBe(NumberWidget);
+    expect(resolveWidget('checkbox')).toBe(CheckboxWidget);
+    expect(resolveWidget('select')).toBe(SelectWidget);
+  });
+
+  it.each(Object.entries(widgetStandIns))('uses a stand-in for %s', (name, standIn) => {
+    expect(resolveWidget(name)).toBe(builtInWidgets[standIn]);
+  });
+
+  it('prefers widgets from the prop, also through stand-ins', () => {
+    const Mine = () => null;
+    expect(resolveWidget('text', { text: Mine })).toBe(Mine);
+    expect(resolveWidget('email', { text: Mine })).toBe(Mine);
+    expect(resolveWidget('rating', { rating: Mine })).toBe(Mine);
+  });
+
+  it('returns undefined when there is nothing', () => {
+    expect(resolveWidget('multiselect')).toBeUndefined();
+    expect(resolveWidget('rating')).toBeUndefined();
+    expect(resolveWidget('toString')).toBeUndefined();
+  });
+});

@@ -1,0 +1,140 @@
+import type { FieldErrors, ResolverOptions } from 'react-hook-form';
+import { parseSchema } from '../../src/core/parseSchema';
+import type { JSONSchema, MappedErrors } from '../../src/core/types';
+import { createValidator } from '../../src/core/validate';
+import {
+  cleanValues,
+  createSchemaResolver,
+  fromHookErrors,
+  toHookErrors,
+} from '../../src/react/resolver';
+
+const schema: JSONSchema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  type: 'object',
+  required: ['from'],
+  minProperties: 2,
+  properties: {
+    from: { type: 'string', pattern: '^[A-Z]{3}$' },
+    passengers: { type: 'integer', minimum: 1 },
+    address: { type: 'object', properties: { city: { type: 'string', minLength: 2 } } },
+  },
+};
+const parsed = parseSchema(schema, { from: { 'ui:errorMessages': { pattern: 'Use 3 capitals' } } });
+const options = {} as ResolverOptions<Record<string, unknown>>;
+
+describe('createSchemaResolver', () => {
+  it('accepts a 2020-12 schema and returns cleaned values when valid', async () => {
+    const resolver = createSchemaResolver(parsed);
+    const result = await resolver(
+      { from: 'YYC', passengers: 2, address: { city: undefined }, extra: undefined },
+      undefined,
+      options,
+    );
+    expect(result).toEqual({ values: { from: 'YYC', passengers: 2, address: {} }, errors: {} });
+  });
+
+  it('nests errors and uses ui:errorMessages', async () => {
+    const resolver = createSchemaResolver(parsed);
+    const result = await resolver(
+      { from: 'yy', passengers: 0, address: { city: 'X' } },
+      undefined,
+      options,
+    );
+    expect(result.values).toEqual({});
+    expect(result.errors).toEqual({
+      from: { type: 'pattern', message: 'Use 3 capitals', params: { pattern: '^[A-Z]{3}$' } },
+      passengers: {
+        type: 'minimum',
+        message: 'Must be 1 or more.',
+        params: { comparison: '>=', limit: 1 },
+      },
+      address: {
+        city: {
+          type: 'minLength',
+          message: 'Must be at least 2 characters.',
+          params: { limit: 2 },
+        },
+      },
+    });
+  });
+
+  it('uses translateError for keywords without a custom message', async () => {
+    const resolver = createSchemaResolver({
+      ...parsed,
+      translateError: ({ keyword }) => (keyword === 'required' ? 'Obligatoire' : undefined),
+    });
+    const result = await resolver({ passengers: 1 }, undefined, options);
+    expect(result.errors.from?.message).toBe('Obligatoire');
+  });
+
+  it('puts errors for no rendered field in errors.root', async () => {
+    const resolver = createSchemaResolver(parsed);
+    const result = await resolver({ from: 'YYC' }, undefined, options);
+    expect(result.errors.root).toEqual({
+      type: 'minProperties',
+      message: 'This value is not valid.',
+      formErrors: [expect.objectContaining({ keyword: 'minProperties' })],
+    });
+  });
+
+  it('uses the given validator and compiles once', async () => {
+    const validator = createValidator();
+    const compile = jest.spyOn(validator.ajv, 'compile');
+    const resolver = createSchemaResolver({ ...parsed, validator });
+    await resolver({ from: 'YYC', passengers: 1 }, undefined, options);
+    await resolver({ from: 'YYZ', passengers: 2 }, undefined, options);
+    expect(compile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('toHookErrors and fromHookErrors', () => {
+  const mapped: MappedErrors = {
+    fields: {
+      from: { keyword: 'pattern', message: 'Bad', params: { pattern: 'x' } },
+      'address.city': { keyword: 'minLength', message: 'Short', params: { limit: 2 } },
+    },
+    form: [
+      { keyword: 'minProperties', message: 'One', params: {} },
+      { keyword: 'maxProperties', message: 'Two', params: {} },
+    ],
+  };
+
+  it('round-trips', () => {
+    const hook = toHookErrors(mapped);
+    expect(hook.root?.message).toBe('One\nTwo');
+    expect(fromHookErrors(hook, [{ name: 'from' }, { name: 'address.city' }])).toEqual(mapped);
+  });
+
+  it('leaves out form errors when there are none', () => {
+    expect(toHookErrors({ fields: {}, form: [] })).toEqual({});
+  });
+
+  it('reads errors set by other means', () => {
+    const errors = {
+      from: { type: 'manual', message: 'Taken' },
+      other: { message: 7 },
+      address: 'not an object',
+      root: { type: 'server', message: 'Try later' },
+    } as unknown as FieldErrors;
+    expect(
+      fromHookErrors(errors, [{ name: 'from' }, { name: 'other' }, { name: 'address.city' }]),
+    ).toEqual({
+      fields: { from: { keyword: 'manual', message: 'Taken', params: {} } },
+      form: [{ keyword: 'server', message: 'Try later', params: {} }],
+    });
+    expect(
+      fromHookErrors({ from: { message: 'No type' } } as unknown as FieldErrors, [{ name: 'from' }])
+        .fields.from?.keyword,
+    ).toBe('custom');
+  });
+});
+
+describe('cleanValues', () => {
+  it('drops undefined deeply, in objects and arrays, without changing the input', () => {
+    const input = { a: undefined, b: [1, undefined, { c: undefined, d: 2 }], e: { f: undefined } };
+    expect(cleanValues(input)).toEqual({ b: [1, { d: 2 }], e: {} });
+    expect(input.a).toBeUndefined();
+    expect('a' in input).toBe(true);
+  });
+});
