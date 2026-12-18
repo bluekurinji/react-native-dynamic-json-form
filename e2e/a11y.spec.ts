@@ -35,7 +35,11 @@ test.describe('no automatic accessibility violations (axe, WCAG 2.2 AA)', () => 
   test('the calendar year page', async ({ page }) => {
     await openWidgets(page);
     await page.getByTestId('date-input').click();
+    // Wait for the popup to finish opening (React Native Web's modal briefly has an unfinished
+    // container while it animates in) and for the year page itself.
+    await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByTestId('date-title').click();
+    await expect(page.getByRole('radiogroup', { name: 'Year' })).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
   });
 
