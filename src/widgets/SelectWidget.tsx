@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { OptionValue } from '../core/types';
-import { FieldShell, accessibilityHint, inputStyle } from './FieldShell';
+import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /**
  * A button that opens a list of choices. Plain React Native (a Modal), so it works the same
@@ -26,6 +27,7 @@ export function SelectWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const [open, setOpen] = useState(false);
   const inactive = disabled || readonly;
   const selected = options.find((option) => Object.is(option.value, value));
@@ -42,6 +44,7 @@ export function SelectWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -54,9 +57,9 @@ export function SelectWidget(props: WidgetProps) {
         ref={inputRef}
         testID={`${name}-input`}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected ? selected.label : 'not selected'}`}
-        accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive, expanded: open }}
+        accessibilityLabel={`${label}: ${shown}`}
+        {...a11y.control}
+        {...ariaState({ disabled: inactive, expanded: open })}
         disabled={inactive}
         onPress={() => {
           setOpen(true);
@@ -64,7 +67,6 @@ export function SelectWidget(props: WidgetProps) {
         style={[inputStyle(theme, Boolean(error), inactive), styles.button]}
       >
         <Text
-          numberOfLines={1}
           style={{
             flex: 1,
             fontSize: theme.fontSize.input,
@@ -119,12 +121,12 @@ export function SelectWidget(props: WidgetProps) {
               {options.map((option, index) => {
                 const isSelected = option === selected;
                 return (
-                  <Pressable
+                  <ChoicePressable
                     key={`${index}-${String(option.value)}`}
                     testID={`${name}-option-${index}`}
                     accessibilityRole="radio"
                     accessibilityLabel={option.label}
-                    accessibilityState={{ selected: isSelected, checked: isSelected }}
+                    {...ariaState({ checked: isSelected })}
                     onPress={() => {
                       choose(option.value);
                     }}
@@ -144,7 +146,7 @@ export function SelectWidget(props: WidgetProps) {
                     >
                       {option.label}
                     </Text>
-                  </Pressable>
+                  </ChoicePressable>
                 );
               })}
               {!required && selected ? (

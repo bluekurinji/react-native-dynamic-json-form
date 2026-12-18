@@ -17,8 +17,9 @@ import {
   today,
 } from '../core/dates';
 import type { Theme } from '../theme/theme';
-import { FieldShell, accessibilityHint, inputStyle } from './FieldShell';
+import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /** Years shown at a time when choosing a year. */
 const YEARS_PER_PAGE = 12;
@@ -48,6 +49,7 @@ export function DateWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const [open, setOpen] = useState(false);
   const inactive = disabled || readonly;
   const selected = parseDate(value);
@@ -68,6 +70,7 @@ export function DateWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -80,9 +83,9 @@ export function DateWidget(props: WidgetProps) {
         ref={inputRef}
         testID={`${name}-input`}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected ? spokenDate(selected) : (raw ?? 'not selected')}`}
-        accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive, expanded: open }}
+        accessibilityLabel={`${label}: ${shown}`}
+        {...a11y.control}
+        {...ariaState({ disabled: inactive, expanded: open })}
         disabled={inactive}
         onPress={() => {
           setOpen(true);
@@ -90,7 +93,6 @@ export function DateWidget(props: WidgetProps) {
         style={[inputStyle(theme, Boolean(error), inactive), styles.button]}
       >
         <Text
-          numberOfLines={1}
           style={{
             flex: 1,
             fontSize: theme.fontSize.input,
@@ -223,17 +225,17 @@ function Calendar({
             }}
           />
         </View>
-        <View style={styles.yearGrid}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Year" style={styles.yearGrid}>
           {years.map((year) => {
             const current = year === month.year;
             const allowed = yearAllowed(year);
             return (
-              <Pressable
+              <ChoicePressable
                 key={year}
                 testID={`${name}-year-${year}`}
-                accessibilityRole="button"
+                accessibilityRole="radio"
                 accessibilityLabel={String(year)}
-                accessibilityState={{ selected: current, disabled: !allowed }}
+                {...ariaState({ checked: current, disabled: !allowed })}
                 disabled={!allowed}
                 onPress={() => {
                   setMonth({ year, month: month.month });
@@ -259,7 +261,7 @@ function Calendar({
                 >
                   {year}
                 </Text>
-              </Pressable>
+              </ChoicePressable>
             );
           })}
         </View>
@@ -327,53 +329,55 @@ function Calendar({
           </Text>
         ))}
       </View>
-      {monthGrid(month.year, month.month).map((week, w) => (
-        <View key={w} style={styles.row}>
-          {week.map((day, i) => {
-            if (day === null) return <View key={i} style={styles.cell} />;
-            const date = { ...month, day };
-            const isSelected = selected !== undefined && compareDates(date, selected) === 0;
-            const isToday = compareDates(date, now) === 0;
-            const allowed = inBounds(date, bounds);
-            return (
-              <Pressable
-                key={i}
-                testID={`${name}-day-${day}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${spokenDate(date)}${isToday ? ', today' : ''}`}
-                accessibilityState={{ selected: isSelected, disabled: !allowed }}
-                disabled={!allowed}
-                onPress={() => {
-                  onChoose(date);
-                }}
-                style={[
-                  styles.cell,
-                  {
-                    borderRadius: theme.radius,
-                    backgroundColor: isSelected ? theme.colors.primary : 'transparent',
-                    borderWidth: isToday && !isSelected ? 1 : 0,
-                    borderColor: theme.colors.primary,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontSize: theme.fontSize.input,
-                    color: isSelected
-                      ? theme.colors.onPrimary
-                      : allowed
-                        ? theme.colors.text
-                        : theme.colors.mutedText,
-                    textDecorationLine: allowed ? 'none' : 'line-through',
+      <View accessibilityRole="radiogroup" accessibilityLabel={title}>
+        {monthGrid(month.year, month.month).map((week, w) => (
+          <View key={w} style={styles.row}>
+            {week.map((day, i) => {
+              if (day === null) return <View key={i} style={styles.cell} />;
+              const date = { ...month, day };
+              const isSelected = selected !== undefined && compareDates(date, selected) === 0;
+              const isToday = compareDates(date, now) === 0;
+              const allowed = inBounds(date, bounds);
+              return (
+                <ChoicePressable
+                  key={i}
+                  testID={`${name}-day-${day}`}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${spokenDate(date)}${isToday ? ', today' : ''}`}
+                  {...ariaState({ checked: isSelected, disabled: !allowed })}
+                  disabled={!allowed}
+                  onPress={() => {
+                    onChoose(date);
                   }}
+                  style={[
+                    styles.cell,
+                    {
+                      borderRadius: theme.radius,
+                      backgroundColor: isSelected ? theme.colors.primary : 'transparent',
+                      borderWidth: isToday && !isSelected ? 1 : 0,
+                      borderColor: theme.colors.primary,
+                    },
+                  ]}
                 >
-                  {day}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+                  <Text
+                    style={{
+                      fontSize: theme.fontSize.input,
+                      color: isSelected
+                        ? theme.colors.onPrimary
+                        : allowed
+                          ? theme.colors.text
+                          : theme.colors.mutedText,
+                      textDecorationLine: allowed ? 'none' : 'line-through',
+                    }}
+                  >
+                    {day}
+                  </Text>
+                </ChoicePressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -392,7 +396,7 @@ function NavButton(props: {
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      {...ariaState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       style={styles.cell}

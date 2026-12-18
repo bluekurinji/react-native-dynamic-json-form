@@ -1,14 +1,27 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode } from 'react';
 import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  AccessibilityInfo,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
   useColorScheme,
+  type HostInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { useFormState, type Control } from 'react-hook-form';
+import { firstFieldWithError, submitAnnouncement } from '../core/announce';
 import { resolveLayout, stepOrientation, type FormLayout } from '../core/layout';
 import type { MappedErrors } from '../core/types';
 import { resolveTheme, type ColorScheme, type Theme, type ThemeProp } from '../theme/theme';
@@ -16,6 +29,7 @@ import { FieldController } from './FieldController';
 import { cleanValues } from './resolver';
 import { StepForm, type StepFormHandle } from './StepForm';
 import { useSchemaForm, type UseSchemaFormOptions } from './useSchemaForm';
+import { ariaState } from '../widgets/FieldShell';
 
 export interface SchemaFormRef {
   /** Validates and, when valid, calls onSubmit. */
@@ -85,14 +99,48 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
     const orientation = stepOrientation(resolveLayout(layoutProp, options.preferences?.layout));
     const steps = useRef<StepFormHandle>(null);
     const handlers = useRef({ onSubmit, onChange, onError });
+    // Each field's control, so a blocked submit can move screen-reader focus to the first error.
+    const elements = useRef(new Map<string, unknown>());
+    const registerElement = useCallback((name: string, element: unknown) => {
+      if (element) elements.current.set(name, element);
+      else elements.current.delete(name);
+    }, []);
+    // In the browser, announcements go through this live region (see FormAnnouncement).
+    const [announcement, setAnnouncement] = useState('');
+    const fieldsRef = useRef(fields);
+    fieldsRef.current = fields;
     handlers.current = { onSubmit, onChange, onError };
+
+    const announceBlockedSubmit = (errors: MappedErrors) => {
+      const text = submitAnnouncement(errors, fieldsRef.current);
+      if (!text) return;
+      if (Platform.OS === 'web') {
+        // React Hook Form has moved keyboard focus to the first field with an error. A live
+        // region announces only changes, so the same message twice gets a trailing space.
+        setAnnouncement((before) => (before === text ? `${text} ` : text));
+        return;
+      }
+      AccessibilityInfo.announceForAccessibility(text);
+      const first = firstFieldWithError(errors, fieldsRef.current);
+      const element = first ? elements.current.get(first.name) : undefined;
+      if (element) {
+        // Refs given to widgets' inputRef are React Native host instances.
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
+        AccessibilityInfo.sendAccessibilityEvent(element as HostInstance, 'focus');
+      }
+    };
 
     const runSubmit = useMemo(
       () => () =>
         submit(
           (data) => handlers.current.onSubmit(data),
           (errors) => {
-            steps.current?.showErrors(errors);
+            if (steps.current) {
+              // The step layout goes to the field and reads out its error itself.
+              steps.current.showErrors(errors);
+            } else {
+              announceBlockedSubmit(errors);
+            }
             handlers.current.onError?.(errors);
           },
         ),
@@ -166,6 +214,7 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
           control={form.control}
           theme={theme}
           disabled={disabled}
+          registerElement={registerElement}
         />,
       );
     }
@@ -174,6 +223,7 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
       <View style={[{ backgroundColor: theme.colors.background }, style]}>
         {rendered}
         {formErrors}
+        <FormAnnouncement text={announcement} />
         {hideSubmit ? null : (
           <SubmitButton
             label={submitLabel}
@@ -189,6 +239,16 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
     );
   },
 );
+
+/** A visually hidden live region: how the browser hears a blocked submit. */
+function FormAnnouncement({ text }: { text: string }) {
+  if (Platform.OS !== 'web') return null;
+  return (
+    <Text testID="form-announcement" aria-live="polite" style={styles.visuallyHidden}>
+      {text}
+    </Text>
+  );
+}
 
 function FormErrors({
   control,
@@ -237,7 +297,7 @@ function SubmitButton({
       testID="submit"
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: inactive, busy: isSubmitting }}
+      {...ariaState({ disabled: inactive, busy: isSubmitting })}
       disabled={inactive}
       onPress={onPress}
       style={[
@@ -264,6 +324,7 @@ function SubmitButton({
 }
 
 const styles = StyleSheet.create({
+  visuallyHidden: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   fill: { flex: 1 },
   submit: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

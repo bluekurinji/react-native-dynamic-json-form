@@ -26,6 +26,7 @@ import type { Theme } from '../theme/theme';
 import { FieldController } from './FieldController';
 import { StepPager } from './StepPager';
 import type { SchemaField } from './useSchemaForm';
+import { ariaState } from '../widgets/FieldShell';
 
 export interface StepFormHandle {
   /** After a failed submit: go to the first field with an error. */
@@ -63,6 +64,8 @@ export const StepForm = forwardRef<StepFormHandle, StepFormProps>(function StepF
   const headingRef = useRef<TextInstance>(null);
   const firstAnswerRef = useRef<ViewInstance>(null);
   const moved = useRef(false);
+  // An error to read out with the next step, after a blocked submit moved there.
+  const pendingError = useRef<string | undefined>(undefined);
   const summaryIndex = fields.length;
   const onSummary = index >= summaryIndex;
   const field = fields[index];
@@ -113,18 +116,36 @@ export const StepForm = forwardRef<StepFormHandle, StepFormProps>(function StepF
     () => ({
       showErrors: (errors) => {
         const first = fields.findIndex((f) => errors.fields[f.name] !== undefined);
-        if (first >= 0) goTo(first);
+        const target = fields[first];
+        if (!target) {
+          // Only errors that belong to no field: they show on the summary.
+          const message = errors.form[0]?.message;
+          if (message) announce(message);
+          return;
+        }
+        const message = errors.fields[target.name]?.message;
+        if (first === index) {
+          announce(`${progressLabel(index, summaryIndex)}: ${target.label}. ${message ?? ''}`);
+          return;
+        }
+        // Read out with the step's name once the step has moved.
+        pendingError.current = message;
+        goTo(first);
       },
     }),
-    [fields, goTo],
+    [fields, goTo, announce, index, summaryIndex],
   );
 
   // After a move (not on first render): announce the step and move focus to it.
   useEffect(() => {
     if (!moved.current) return;
     const current = fields[index];
+    const error = pendingError.current;
+    pendingError.current = undefined;
     announce(
-      current ? `${progressLabel(index, summaryIndex)}: ${current.label}` : 'Review your answers',
+      current
+        ? `${progressLabel(index, summaryIndex)}: ${current.label}${error ? `. ${error}` : ''}`
+        : 'Review your answers',
     );
     if (Platform.OS === 'web') {
       if (current) form.setFocus(current.name);
@@ -300,7 +321,6 @@ function Summary(props: {
             ref={i === 0 ? firstRef : undefined}
             testID={`summary-${f.name}`}
             accessibilityRole="button"
-            accessibilityLabel={`${f.label}: ${answer}`}
             accessibilityHint="Edit this answer"
             onPress={() => {
               onEdit(i);
@@ -354,7 +374,7 @@ function NavButton(props: {
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      {...ariaState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       style={[

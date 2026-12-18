@@ -10,8 +10,9 @@ import {
   shortTime,
 } from '../core/times';
 import type { Theme } from '../theme/theme';
-import { FieldShell, accessibilityHint, inputStyle } from './FieldShell';
+import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
@@ -38,6 +39,7 @@ export function TimeWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const [draft, setDraft] = useState<TimeOfDay | null>(null);
   const inactive = disabled || readonly;
   const selected = parseTime(value);
@@ -56,6 +58,7 @@ export function TimeWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -68,9 +71,9 @@ export function TimeWidget(props: WidgetProps) {
         ref={inputRef}
         testID={`${name}-input`}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected ? shortTime(selected, local) : (raw ?? 'not selected')}`}
-        accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive, expanded: draft !== null }}
+        accessibilityLabel={`${label}: ${shown}`}
+        {...a11y.control}
+        {...ariaState({ disabled: inactive, expanded: draft !== null })}
         disabled={inactive}
         onPress={() => {
           setDraft(selected ?? currentTime());
@@ -78,7 +81,6 @@ export function TimeWidget(props: WidgetProps) {
         style={[inputStyle(theme, Boolean(error), inactive), styles.button]}
       >
         <Text
-          numberOfLines={1}
           style={{
             flex: 1,
             fontSize: theme.fontSize.input,
@@ -113,7 +115,7 @@ export function TimeWidget(props: WidgetProps) {
               <View style={styles.row}>
                 <Step
                   testID={`${name}-earlier`}
-                  label="One minute earlier"
+                  label="−1 minute"
                   symbol="−1"
                   theme={theme}
                   onPress={() => {
@@ -133,7 +135,7 @@ export function TimeWidget(props: WidgetProps) {
                 </Text>
                 <Step
                   testID={`${name}-later`}
-                  label="One minute later"
+                  label="+1 minute"
                   symbol="+1"
                   theme={theme}
                   onPress={() => {
@@ -178,7 +180,7 @@ export function TimeWidget(props: WidgetProps) {
                 <TextButton
                   testID={`${name}-done`}
                   label="Done"
-                  accessibilityLabel={`Set ${label} to ${shortTime(draft, local)}`}
+                  accessibilityLabel={`Done: set ${label} to ${shortTime(draft, local)}`}
                   theme={theme}
                   onPress={() => {
                     commit({ ...draft, second: 0 });
@@ -211,17 +213,17 @@ function Grid(props: {
       >
         {title}
       </Text>
-      <View style={styles.grid}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={title} style={styles.grid}>
         {values.map((v) => {
           const isCurrent = v === current;
           const text = String(v).padStart(2, '0');
           return (
-            <Pressable
+            <ChoicePressable
               key={v}
               testID={`${name}-${v}`}
-              accessibilityRole="button"
+              accessibilityRole="radio"
               accessibilityLabel={`${title} ${text}`}
-              accessibilityState={{ selected: isCurrent }}
+              {...ariaState({ checked: isCurrent })}
               onPress={() => {
                 onChoose(v);
               }}
@@ -242,7 +244,7 @@ function Grid(props: {
               >
                 {text}
               </Text>
-            </Pressable>
+            </ChoicePressable>
           );
         })}
       </View>

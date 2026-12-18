@@ -32,8 +32,14 @@ export {
   TimeWidget,
 };
 export { parseNumber } from './NumberWidget';
-export { FieldShell } from './FieldShell';
-export type { FieldShellProps } from './FieldShell';
+export { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
+export { ChoicePressable } from './ChoicePressable';
+export type {
+  AccessibleState,
+  FieldAccessibilityInput,
+  FieldIds,
+  FieldShellProps,
+} from './FieldShell';
 export type { WidgetComponent, WidgetProps, Widgets } from './types';
 
 /** Every built-in widget name and its component. */

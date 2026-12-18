@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { OptionValue } from '../core/types';
-import { FieldShell, accessibilityHint } from './FieldShell';
+import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /**
  * Several choices from a list (an array of enum values), as a list of checkboxes. The value
@@ -25,6 +26,7 @@ export function MultiselectWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const inactive = disabled || readonly;
   const chosen = Array.isArray(value) ? (value as unknown[]) : [];
   const isChosen = (option: OptionValue) => chosen.some((item) => Object.is(item, option));
@@ -39,6 +41,7 @@ export function MultiselectWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -47,18 +50,18 @@ export function MultiselectWidget(props: WidgetProps) {
       error={error}
       theme={theme}
     >
-      <View testID={`${name}-input`} accessibilityState={{ disabled: inactive }}>
+      <View testID={`${name}-input`} {...ariaState({ disabled: inactive })}>
         {options.map((option, index) => {
           const checked = isChosen(option.value);
           return (
-            <Pressable
+            <ChoicePressable
               key={`${index}-${String(option.value)}`}
               ref={index === 0 ? inputRef : undefined}
               testID={`${name}-option-${index}`}
               accessibilityRole="checkbox"
               accessibilityLabel={option.label}
-              accessibilityHint={index === 0 ? accessibilityHint(help, error) : undefined}
-              accessibilityState={{ checked, disabled: inactive }}
+              {...(index === 0 ? a11y.control : {})}
+              {...ariaState({ checked, disabled: inactive })}
               disabled={inactive}
               onPress={() => {
                 toggle(option.value);
@@ -89,6 +92,8 @@ export function MultiselectWidget(props: WidgetProps) {
                       fontSize: size * 0.7,
                       lineHeight: size,
                     }}
+                    // An icon in a fixed-size box: it must not grow with the system text size.
+                    allowFontScaling={false}
                     accessibilityElementsHidden
                     importantForAccessibility="no"
                   >
@@ -101,7 +106,7 @@ export function MultiselectWidget(props: WidgetProps) {
               >
                 {option.label}
               </Text>
-            </Pressable>
+            </ChoicePressable>
           );
         })}
       </View>

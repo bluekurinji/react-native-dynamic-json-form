@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { FieldShell, accessibilityHint } from './FieldShell';
+import { StyleSheet, Text, View } from 'react-native';
+import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /** A box with a tick for a boolean. Each press validates straight away. */
 export function CheckboxWidget(props: WidgetProps) {
@@ -19,12 +20,14 @@ export function CheckboxWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const checked = value === true;
   const inactive = disabled || readonly;
   const size = 24;
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -34,13 +37,13 @@ export function CheckboxWidget(props: WidgetProps) {
       theme={theme}
       showLabel={false}
     >
-      <Pressable
+      <ChoicePressable
         ref={inputRef}
         testID={`${name}-input`}
         accessibilityRole="checkbox"
         accessibilityLabel={label}
-        accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ checked, disabled: inactive }}
+        {...a11y.control}
+        {...ariaState({ checked, disabled: inactive })}
         disabled={inactive}
         onPress={() => {
           onChange(!checked);
@@ -69,6 +72,8 @@ export function CheckboxWidget(props: WidgetProps) {
           {checked ? (
             <Text
               style={{ color: theme.colors.onPrimary, fontSize: size * 0.7, lineHeight: size }}
+              // An icon in a fixed-size box: it must not grow with the system text size.
+              allowFontScaling={false}
               accessibilityElementsHidden
               importantForAccessibility="no"
             >
@@ -83,7 +88,7 @@ export function CheckboxWidget(props: WidgetProps) {
           {label}
           {required ? ' *' : ''}
         </Text>
-      </Pressable>
+      </ChoicePressable>
     </FieldShell>
   );
 }

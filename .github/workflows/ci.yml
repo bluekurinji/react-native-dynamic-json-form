@@ -41,3 +41,31 @@ jobs:
           name: coverage
           path: coverage/
           if-no-files-found: ignore
+
+  web:
+    # Web smoke tests: the example app, exported for web, in Chromium with Playwright and axe.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            example/package-lock.json
+      - name: Install
+        run: npm ci && npm ci --prefix example
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Build the example app for web
+        run: npm run build:web
+      - name: Web smoke tests
+        run: npm run test:web
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
+          if-no-files-found: ignore

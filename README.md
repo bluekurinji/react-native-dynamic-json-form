@@ -48,26 +48,50 @@ export function BookingForm() {
 }
 ```
 
-### Main props
+### Props
 
-| Prop                                    | Description                                                    |
-| --------------------------------------- | -------------------------------------------------------------- |
-| `schema`                                | The JSON Schema (required).                                    |
-| `uiSchema`                              | Widget choice, placeholders, help text, custom error messages. |
-| `formData`                              | Initial values; schema `default`s fill the rest.               |
-| `onSubmit`                              | Called only with valid data.                                   |
-| `onChange`                              | Called with values and mapped errors when they change.         |
-| `onError`                               | Called when submit is blocked by errors.                       |
-| `widgets`                               | Replace built-in widgets or add your own.                      |
-| `preferences`                           | The user's preferred controls and large text (see below).      |
-| `theme`                                 | Colours, spacing, font sizes, radius; `light`/`dark` per mode. |
-| `colorScheme`                           | Force `'light'` or `'dark'`; by default follows the device.    |
-| `layout`                                | Force a layout (see Layouts); by default the user's choice.    |
-| `submitLabel`, `hideSubmit`, `disabled` | Control the built-in submit button.                            |
-| `validator`, `translateError`           | Bring your own Ajv validator or error messages.                |
+| Prop             | Type                                               | Description                                                        |
+| ---------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `schema`         | `JSONSchema`                                       | The JSON Schema (required). The root must be an object.            |
+| `onSubmit`       | `(data) => unknown`                                | Called only with valid data (required). May return a promise.      |
+| `uiSchema`       | `UiSchema`                                         | Widget choice, order, placeholders, help, custom messages (below). |
+| `formData`       | `object`                                           | Initial values; schema `default`s fill the rest.                   |
+| `onChange`       | `(data, errors) => void`                           | Called with the values and mapped errors when they change.         |
+| `onError`        | `(errors) => void`                                 | Called when submit is blocked by errors.                           |
+| `widgets`        | `Widgets`                                          | Replace built-in widgets or add your own (see Custom widgets).     |
+| `preferences`    | `Preferences`                                      | The user's preferred controls, large text and layout (see below).  |
+| `layout`         | `'full' \| 'steps-vertical' \| 'steps-horizontal'` | Force a layout; by default the user's choice (see Layouts).        |
+| `theme`          | `ThemeProp`                                        | Colours, spacing, font sizes, radius; `light`/`dark` per mode.     |
+| `colorScheme`    | `'light' \| 'dark'`                                | Force a mode; by default the form follows the device.              |
+| `submitLabel`    | `string`                                           | The submit button's label. Default `'Submit'`.                     |
+| `hideSubmit`     | `boolean`                                          | Hide the submit button, to place your own and call `ref.submit()`. |
+| `disabled`       | `boolean`                                          | Disable every field and the submit button.                         |
+| `style`          | `StyleProp<ViewStyle>`                             | Style of the form's outer view.                                    |
+| `validator`      | `Validator`                                        | Your own Ajv validator, for example with extra formats.            |
+| `translateError` | `(input) => string \| undefined`                   | Your own error messages, for example in another language.          |
+| `onUnsupported`  | `(feature) => void`                                | Called for each part of the schema that cannot be shown.           |
+| `warn`           | `boolean`                                          | Set to `false` to stop console warnings. Default `true`.           |
 
-Use a ref (`SchemaFormRef`) for `submit()`, `reset()` and `getValues()`. For full control,
-use the `useSchemaForm` hook, which returns the React Hook Form instance and the fields.
+A ref (`SchemaFormRef`) gives `submit()`, `reset(values?)` and `getValues()`. For full
+control over placement, the `useSchemaForm` hook returns the React Hook Form instance and the
+fields, ready to render with `FieldController`.
+
+### uiSchema
+
+Keys mirror the schema's properties (nested objects nest). Each field takes:
+
+| Key                | Effect                                                            |
+| ------------------ | ----------------------------------------------------------------- |
+| `ui:widget`        | Any built-in widget name or one from the `widgets` prop.          |
+| `ui:title`         | The label, instead of the schema's `title`.                       |
+| `ui:description`   | Text under the label, instead of the schema's `description`.      |
+| `ui:placeholder`   | Placeholder text.                                                 |
+| `ui:help`          | Help text under the field.                                        |
+| `ui:errorMessages` | Messages by keyword: `{ "pattern": "Use a 3-letter code" }`.      |
+| `ui:disabled`      | Shown but not editable; the value is still submitted.             |
+| `ui:readonly`      | Shown but not editable (also from the schema's `readOnly`).       |
+| `ui:autofocus`     | Focus this field first.                                           |
+| `ui:order`         | On an object: the order of its fields; `"*"` stands for the rest. |
 
 ### Widgets
 
@@ -99,6 +123,95 @@ Notes:
   keeps its own, and a zone other than the device's is shown beside the time.
 - `ui:widget` picks any widget, including your own from the `widgets` prop. An unknown name
   falls back to the default widget, with a warning.
+
+### Custom widgets
+
+A widget is a React component that takes `WidgetProps`: `name`, `value`, `onChange(value)`,
+`onBlur()`, `label`, `error`, `schema`, `uiSchema`, `disabled`, `readonly`, `required`,
+`placeholder`, `help`, `description`, `options` (for choices), `theme` and `inputRef`. Add it
+under any name with the `widgets` prop and pick it with `ui:widget`, or replace a built-in one
+by using its name.
+
+`FieldShell` lays out the label, description, help and error like the built-in widgets.
+`useFieldAccessibility` gives the control what screen readers need (required, help, error;
+see Accessibility), `ariaState` gives its checked or disabled state in a form React Native Web
+understands, and `ChoicePressable` is a `Pressable` that Space also presses on web.
+
+```tsx
+import { Pressable, Text, View } from 'react-native';
+import {
+  FieldShell,
+  SchemaForm,
+  ariaState,
+  useFieldAccessibility,
+  type WidgetProps,
+} from 'react-native-dynamic-json-form';
+
+function StarsWidget(props: WidgetProps) {
+  const { name, label, value, onChange, onBlur, required, help, error, disabled, theme } = props;
+  const a11y = useFieldAccessibility({ required, help, error });
+  const stars = typeof value === 'number' ? value : 0;
+  return (
+    <FieldShell
+      ids={a11y.ids}
+      name={name}
+      label={label}
+      required={required}
+      help={help}
+      error={error}
+      theme={theme}
+    >
+      <View
+        ref={props.inputRef}
+        testID={`${name}-input`}
+        accessibilityRole="adjustable"
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 0, max: 5, now: stars, text: `${String(stars)} of 5 stars` }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) => {
+          const step = event.nativeEvent.actionName === 'increment' ? 1 : -1;
+          onChange(Math.max(0, Math.min(5, stars + step)));
+          onBlur();
+        }}
+        {...a11y.control}
+        style={{ flexDirection: 'row' }}
+      >
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={`${String(n)} stars`}
+            {...ariaState({ disabled })}
+            disabled={disabled}
+            onPress={() => {
+              onChange(n);
+              onBlur();
+            }}
+            style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}
+          >
+            <Text style={{ fontSize: 28, color: theme.colors.primary }}>
+              {n <= stars ? '★' : '☆'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </FieldShell>
+  );
+}
+
+<SchemaForm
+  schema={{
+    type: 'object',
+    properties: { rating: { type: 'integer', title: 'Rating', minimum: 1 } },
+  }}
+  uiSchema={{ rating: { 'ui:widget': 'stars' } }}
+  widgets={{ stars: StarsWidget }}
+  onSubmit={save}
+/>;
+```
+
+This example is tested in `tests/react/readmeWidget.test.tsx`. Call `onChange` with the value the schema expects (a number here) and `onBlur` when the user
+is done with the field: validation runs on blur, then on every change.
 
 ### User preferences
 
@@ -166,6 +279,26 @@ overrides for one:
 
 `resolveTheme`, `defaultTheme` and `darkTheme` are exported for custom widgets.
 
+### Accessibility
+
+Built in, on Android, iOS and web:
+
+- Every field has an accessibility label (its title) and a hint with "Required", the
+  description, the help text and the error. In the browser, where hints do not exist, the
+  field is described by those texts (`aria-describedby`) and marked `aria-invalid` while it
+  has an error.
+- Errors are announced: on Android and web through a live region; on iOS, which ignores live regions, when a field shows a new one. A blocked submit says how many fields need
+  attention and the first problem, and moves focus to that field.
+- Checked, selected, disabled, expanded and busy states reach screen readers on all three
+  platforms (React Native Web needs them as `aria-*` props; the widgets use `ariaState`).
+- Large system text: text grows and controls grow with it (minimum touch targets 44 points,
+  48 for the submit and step buttons). `preferences.largeText` adds 30% on top.
+- The keyboard can do everything on web: Tab between fields, Space or Enter to choose, Enter
+  to open the select, calendar and time picker, Escape to close them (focus returns to the
+  field), and arrow keys in step layouts. Focus stays inside an open popup.
+- The light and dark palettes meet WCAG AA contrast, and the web smoke tests scan every
+  screen and popup with axe for WCAG 2.2 A and AA problems.
+
 ### What the form does with your data
 
 - `formData` is read the way the widgets read typed text: `"42"` in a number field is `42`,
@@ -198,6 +331,25 @@ const { errors } = validate(validationSchema, values);
 const messages = mapErrors(errors, fields); // { fields: { from: { message, ... } }, form: [] }
 ```
 
+### Supported JSON Schema
+
+Draft 2020-12, validated by Ajv with `ajv-formats`.
+
+| Area      | Keywords                                                                                                                                                                                |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Structure | `type` (`string`, `number`, `integer`, `boolean`, `object`, `array`, and `"null"` in a type list for optional values), `properties`, `required`, nested objects, local `$ref` / `$defs` |
+| Text      | `title`, `description`, `default`, `readOnly`, `const`                                                                                                                                  |
+| Strings   | `minLength`, `maxLength`, `pattern`, `format` (all of `ajv-formats`, such as `email`, `date`, `time`, `date-time`, `uri`, `uuid`; `password` picks the password widget)                 |
+| Dates     | `formatMinimum`, `formatMaximum`, `formatExclusiveMinimum`, `formatExclusiveMaximum`                                                                                                    |
+| Numbers   | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`                                                                                                              |
+| Choices   | `enum`, or `oneOf` / `anyOf` of `{ const, title }`                                                                                                                                      |
+| Arrays    | `items` with `enum` or `oneOf` / `anyOf` of `const` (a multiselect), `minItems`, `maxItems`, `uniqueItems`                                                                              |
+| Objects   | `additionalProperties: false` (extra keys are left out of the submitted data)                                                                                                           |
+
+Every keyword Ajv knows is still checked on submit, even ones that change nothing on screen;
+messages for the common ones are in plain English and can be replaced with
+`ui:errorMessages` or `translateError`.
+
 ### Schema features that are not supported yet
 
 Conditional fields (`if`/`then`/`else`, `dependentSchemas`), objects inside arrays, arrays of
@@ -221,7 +373,12 @@ npm run format:check  # Prettier
 npm run typecheck
 npm test              # Jest with coverage gate (100% for src/core)
 npm run build         # ESM + CommonJS + .d.ts into dist/
+npm run build:web     # the example app, exported for web into example/dist
+npm run test:web      # web smoke tests: Playwright + axe in Chromium (needs build:web)
 ```
+
+The web smoke tests need Chromium once: `npx playwright install --with-deps chromium`. CI runs
+every check above, including the web smoke tests, on every push and pull request.
 
 ## License
 

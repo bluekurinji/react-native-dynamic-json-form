@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { FieldShell, accessibilityHint } from './FieldShell';
+import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /**
  * All choices shown at once, one selectable (a radio group). Each press validates straight
@@ -24,6 +25,7 @@ export function RadioWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const inactive = disabled || readonly;
   const selectedIndex = options.findIndex((option) => Object.is(option.value, value));
   const choose = (next: unknown) => {
@@ -34,6 +36,7 @@ export function RadioWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -46,19 +49,19 @@ export function RadioWidget(props: WidgetProps) {
         testID={`${name}-input`}
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
-        accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive }}
+        {...a11y.control}
+        {...ariaState({ disabled: inactive })}
       >
         {options.map((option, index) => {
           const checked = index === selectedIndex;
           return (
-            <Pressable
+            <ChoicePressable
               key={`${index}-${String(option.value)}`}
               ref={index === Math.max(selectedIndex, 0) ? inputRef : undefined}
               testID={`${name}-option-${index}`}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
-              accessibilityState={{ checked, selected: checked, disabled: inactive }}
+              {...ariaState({ checked, disabled: inactive })}
               disabled={inactive}
               onPress={() => {
                 choose(option.value);
@@ -100,7 +103,7 @@ export function RadioWidget(props: WidgetProps) {
               >
                 {option.label}
               </Text>
-            </Pressable>
+            </ChoicePressable>
           );
         })}
         {!required && selectedIndex >= 0 && !inactive ? (

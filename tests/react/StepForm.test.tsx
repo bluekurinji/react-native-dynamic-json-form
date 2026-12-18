@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createRef } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import type { JSONSchema, UiSchema } from '../../src/core/types';
@@ -40,6 +40,17 @@ function renderSteps(props: Partial<React.ComponentProps<typeof SchemaForm>> = {
 const next = () => fireEvent.press(screen.getByTestId('steps-next'));
 const back = () => fireEvent.press(screen.getByTestId('steps-back'));
 const progress = () => screen.getByTestId('steps-progress');
+
+/**
+ * A summary row is a button named by its own text (question, then answer), so the name
+ * matches what is shown (WCAG 2.5.3, label in name).
+ */
+function expectAnswer(name: string, question: string, answer: string) {
+  const row = screen.getByTestId(`summary-${name}`);
+  expect(row).not.toHaveProp('accessibilityLabel');
+  expect(within(row).getByText(question)).toBeOnTheScreen();
+  expect(within(row).getByText(answer)).toBeOnTheScreen();
+}
 
 describe('step layouts', () => {
   it('shows one field at a time with its progress, and no way back from the first', async () => {
@@ -120,16 +131,16 @@ describe('step layouts', () => {
     expect(screen.getByTestId('steps-bar', { includeHiddenElements: true })).toHaveStyle({
       width: '100%',
     });
-    expect(screen.getByLabelText('Cabin: Business')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Flexible dates: Yes')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Passengers: 1')).toBeOnTheScreen();
+    expectAnswer('cabin', 'Cabin', 'Business');
+    expectAnswer('flexible', 'Flexible dates', 'Yes');
+    expectAnswer('passengers', 'Passengers', '1');
     await fireEvent.press(screen.getByTestId('summary-cabin'));
     expect(progress()).toHaveTextContent('3 of 4');
     await fireEvent.press(screen.getByRole('radio', { name: 'Economy' }));
     await next();
     await next();
     await waitFor(() => {
-      expect(screen.getByLabelText('Cabin: Economy')).toBeOnTheScreen();
+      expectAnswer('cabin', 'Cabin', 'Economy');
     });
   });
 

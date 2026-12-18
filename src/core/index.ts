@@ -15,3 +15,4 @@ export type { MapErrorsOptions } from './mapErrors';
 export { getDefaultValues } from './defaults';
 export { FORM_LAYOUTS, isFormLayout, resolveLayout } from './layout';
 export type { FormLayout } from './layout';
+export { firstFieldWithError, submitAnnouncement } from './announce';

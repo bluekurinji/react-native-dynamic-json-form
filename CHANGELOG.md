@@ -25,8 +25,27 @@ All notable changes to this project are documented here. The format follows
   announce each step to screen readers. Built on React Native's `PanResponder` and `Animated`;
   no new dependencies.
 - Core: `resolveLayout`, `isFormLayout`, `FORM_LAYOUTS` and the `FormLayout` type.
+- Accessibility: every field's hint says "Required" and includes its description, help and
+  error; in the browser the field is described by those texts (`aria-describedby`) and marked
+  `aria-invalid` while it has an error. A blocked submit announces how many fields need
+  attention and the first problem, and moves focus to that field. iOS announces a field's new
+  error (it ignores live regions).
+- For custom widgets: `useFieldAccessibility`, `ariaState` and `ChoicePressable`. Core:
+  `submitAnnouncement` and `firstFieldWithError`.
+- Web smoke tests with Playwright and axe (`npm run build:web`, `npm run test:web`), in CI on
+  every push and pull request: WCAG 2.2 AA scans of every screen, popup and layout, browser
+  semantics, every widget, and keyboard-only use.
+- README: full props and uiSchema tables, custom widgets (with a tested example), supported
+  JSON Schema keywords, and accessibility.
 
 ### Changed
+
+- Calendar days and years and the time picker's hours and minutes are radio buttons in a radio
+  group (they were buttons marked selected), as are the select list's choices.
+- Accessible names include the text shown (WCAG 2.5.3): the select, date and time buttons are
+  named "Label: what is shown" (a date reads as shown, `16 Dec 2026`); the time picker's
+  buttons are "−1 minute", "+1 minute" and "Done: set … to …"; a summary row in step layouts
+  is named by its own text.
 
 - Fields with 4 or fewer choices now show radio buttons by default, as the default rules
   always said; until now the select stood in for `radio`.
@@ -39,6 +58,14 @@ All notable changes to this project are documented here. The format follows
   in 1.0.
 
 ### Fixed
+
+- On web, checkboxes, radio buttons and switches did not say whether they were checked, and
+  disabled, expanded and busy states were silent: React Native Web ignores
+  `accessibilityState`, so the widgets now use `aria-*` props, which Android and iOS read too.
+- On web, Space did nothing on radio buttons, checkboxes and the choices in the select,
+  calendar and time picker (React Native Web presses only buttons with Space).
+- With large system text, the select, date and time buttons cut their value off with "…"
+  (they now wrap), and the ✓ in checkboxes grew out of its box.
 
 - Step layouts: a field taller than the page (for example a list of checkboxes on a phone)
   can be swiped past again. It no longer gets its own scroll view and scroll bars; the same

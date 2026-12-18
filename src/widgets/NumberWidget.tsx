@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { TextInput } from 'react-native';
-import { FieldShell, accessibilityHint, inputStyle, toDisplayText } from './FieldShell';
+import {
+  ariaState,
+  FieldShell,
+  inputStyle,
+  toDisplayText,
+  useFieldAccessibility,
+} from './FieldShell';
 import type { WidgetProps } from './types';
 
 const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
@@ -48,6 +54,7 @@ export function NumberWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const inactive = disabled || readonly;
   const whole = widget === 'integer' || field.type === 'integer';
   // inputMode wins over keyboardType in React Native and has no signed variant, so it is only
@@ -63,6 +70,7 @@ export function NumberWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -86,8 +94,8 @@ export function NumberWidget(props: WidgetProps) {
         editable={!inactive}
         autoFocus={autofocus}
         accessibilityLabel={label}
-        accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive }}
+        {...a11y.control}
+        {...ariaState({ disabled: inactive })}
         style={inputStyle(theme, Boolean(error), inactive)}
       />
     </FieldShell>

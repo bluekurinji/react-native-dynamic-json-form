@@ -1,5 +1,5 @@
 import { StyleSheet, Switch, Text, View } from 'react-native';
-import { FieldShell, accessibilityHint } from './FieldShell';
+import { FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /**
@@ -23,10 +23,12 @@ export function SwitchWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const inactive = disabled || readonly;
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -67,7 +69,7 @@ export function SwitchWidget(props: WidgetProps) {
           thumbColor={theme.colors.inputBackground}
           ios_backgroundColor={error ? theme.colors.error : theme.colors.border}
           accessibilityLabel={label}
-          accessibilityHint={accessibilityHint(help, error)}
+          {...a11y.control}
         />
       </View>
     </FieldShell>

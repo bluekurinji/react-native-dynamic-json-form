@@ -5,6 +5,7 @@ describe('public API', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         'CheckboxWidget',
+        'ChoicePressable',
         'DateWidget',
         'EmailWidget',
         'IntegerWidget',
@@ -13,6 +14,9 @@ describe('public API', () => {
         'PhoneWidget',
         'TextareaWidget',
         'FieldController',
+        'ariaState',
+        'firstFieldWithError',
+        'submitAnnouncement',
         'FORM_LAYOUTS',
         'FieldShell',
         'LARGE_TEXT_SCALE',
@@ -51,6 +55,7 @@ describe('public API', () => {
         'resolveTheme',
         'resolveWidget',
         'toHookErrors',
+        'useFieldAccessibility',
         'useSchemaForm',
         'validate',
         'widgetStandIns',
