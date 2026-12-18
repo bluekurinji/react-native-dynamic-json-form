@@ -84,6 +84,15 @@ export function defaultErrorMessage(keyword: string, params: Record<string, unkn
       return 'Each item can only be chosen once.';
     case 'type':
       return typeMessage(params.type);
+    // ajv-formats' limits, for dates and times.
+    case 'formatMinimum':
+      return `Must be ${formatValue(limit)} or later.`;
+    case 'formatMaximum':
+      return `Must be ${formatValue(limit)} or earlier.`;
+    case 'formatExclusiveMinimum':
+      return `Must be after ${formatValue(limit)}.`;
+    case 'formatExclusiveMaximum':
+      return `Must be before ${formatValue(limit)}.`;
     default:
       return 'This value is not valid.';
   }

@@ -256,6 +256,10 @@ describe('defaultErrorMessage', () => {
     ['type', { type: 'array' }, 'Must be a list.'],
     ['type', { type: 'string,null' }, 'Must be text.'],
     ['type', { type: 'object' }, 'Has the wrong type.'],
+    ['formatMinimum', { limit: '2026-01-01' }, 'Must be 2026-01-01 or later.'],
+    ['formatMaximum', { limit: '2026-12-31' }, 'Must be 2026-12-31 or earlier.'],
+    ['formatExclusiveMinimum', { limit: '2026-01-01' }, 'Must be after 2026-01-01.'],
+    ['formatExclusiveMaximum', { limit: '09:00:00Z' }, 'Must be before 09:00:00Z.'],
     ['somethingElse', {}, 'This value is not valid.'],
   ])('%s %p', (keyword, params, message) => {
     expect(defaultErrorMessage(keyword, params)).toBe(message);
@@ -273,5 +277,17 @@ describe('interpolate', () => {
         none: undefined,
       }),
     ).toBe('text 2 a, 1 {"a":1} undefined {missing}');
+  });
+});
+
+describe('ajv-formats limits', () => {
+  it('reads the limit from the error Ajv really gives', () => {
+    const schema: JSONSchema = {
+      type: 'object',
+      properties: { when: { type: 'string', format: 'date', formatMinimum: '2026-01-01' } },
+    };
+    const { fields } = parseSchema(schema, {}, { warn: false });
+    const { errors } = validate(schema, { when: '2025-12-31' });
+    expect(mapErrors(errors, fields).fields.when?.message).toBe('Must be 2026-01-01 or later.');
   });
 });
