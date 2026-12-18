@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { TextInput } from 'react-native';
-import { FieldShell, accessibilityHint, inputStyle, toDisplayText } from './FieldShell';
+import { accessibilityHint, ariaState, FieldShell, inputStyle, toDisplayText } from './FieldShell';
 import type { WidgetProps } from './types';
 
 const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
@@ -87,7 +87,7 @@ export function NumberWidget(props: WidgetProps) {
         autoFocus={autofocus}
         accessibilityLabel={label}
         accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive }}
+        {...ariaState({ disabled: inactive })}
         style={inputStyle(theme, Boolean(error), inactive)}
       />
     </FieldShell>

@@ -41,12 +41,10 @@ describe('SelectWidget', () => {
   it('marks the selected option', async () => {
     await render(<SelectWidget {...selectProps({ value: 'economy' })} />);
     await fireEvent.press(screen.getByTestId('field-input'));
-    expect(screen.getByTestId('field-option-0').props.accessibilityState).toMatchObject({
-      selected: true,
-    });
-    expect(screen.getByTestId('field-option-1').props.accessibilityState).toMatchObject({
-      selected: false,
-    });
+    // The options are radio buttons, so the chosen one is checked (aria-selected is not
+    // allowed on a radio in the browser).
+    expect(screen.getByTestId('field-option-0')).toBeChecked();
+    expect(screen.getByTestId('field-option-1')).not.toBeChecked();
   });
 
   it('closes from the backdrop and from the back button, validating each time', async () => {

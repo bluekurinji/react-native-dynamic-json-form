@@ -10,7 +10,7 @@ import {
   shortTime,
 } from '../core/times';
 import type { Theme } from '../theme/theme';
-import { FieldShell, accessibilityHint, inputStyle } from './FieldShell';
+import { accessibilityHint, ariaState, FieldShell, inputStyle } from './FieldShell';
 import type { WidgetProps } from './types';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -70,7 +70,7 @@ export function TimeWidget(props: WidgetProps) {
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected ? shortTime(selected, local) : (raw ?? 'not selected')}`}
         accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive, expanded: draft !== null }}
+        {...ariaState({ disabled: inactive, expanded: draft !== null })}
         disabled={inactive}
         onPress={() => {
           setDraft(selected ?? currentTime());
@@ -221,7 +221,7 @@ function Grid(props: {
               testID={`${name}-${v}`}
               accessibilityRole="button"
               accessibilityLabel={`${title} ${text}`}
-              accessibilityState={{ selected: isCurrent }}
+              {...ariaState({ selected: isCurrent })}
               onPress={() => {
                 onChoose(v);
               }}

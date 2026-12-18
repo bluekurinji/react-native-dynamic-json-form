@@ -6,3 +6,5 @@ coverage/
 .env
 .expo/
 *.tgz
+playwright-report/
+test-results/

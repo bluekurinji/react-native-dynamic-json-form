@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { OptionValue } from '../core/types';
-import { FieldShell, accessibilityHint, inputStyle } from './FieldShell';
+import { accessibilityHint, ariaState, FieldShell, inputStyle } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /**
@@ -56,7 +56,7 @@ export function SelectWidget(props: WidgetProps) {
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected ? selected.label : 'not selected'}`}
         accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive, expanded: open }}
+        {...ariaState({ disabled: inactive, expanded: open })}
         disabled={inactive}
         onPress={() => {
           setOpen(true);
@@ -124,7 +124,7 @@ export function SelectWidget(props: WidgetProps) {
                     testID={`${name}-option-${index}`}
                     accessibilityRole="radio"
                     accessibilityLabel={option.label}
-                    accessibilityState={{ selected: isSelected, checked: isSelected }}
+                    {...ariaState({ checked: isSelected })}
                     onPress={() => {
                       choose(option.value);
                     }}

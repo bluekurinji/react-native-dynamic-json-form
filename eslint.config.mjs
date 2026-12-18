@@ -13,6 +13,8 @@ export default tseslint.config(
       '*.config.ts',
       'scripts/**/*.mjs',
       'example/**',
+      'playwright-report',
+      'test-results',
     ],
   },
   js.configs.recommended,

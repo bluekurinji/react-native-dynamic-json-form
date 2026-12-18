@@ -17,7 +17,7 @@ import {
   today,
 } from '../core/dates';
 import type { Theme } from '../theme/theme';
-import { FieldShell, accessibilityHint, inputStyle } from './FieldShell';
+import { accessibilityHint, ariaState, FieldShell, inputStyle } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /** Years shown at a time when choosing a year. */
@@ -82,7 +82,7 @@ export function DateWidget(props: WidgetProps) {
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected ? spokenDate(selected) : (raw ?? 'not selected')}`}
         accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive, expanded: open }}
+        {...ariaState({ disabled: inactive, expanded: open })}
         disabled={inactive}
         onPress={() => {
           setOpen(true);
@@ -233,7 +233,7 @@ function Calendar({
                 testID={`${name}-year-${year}`}
                 accessibilityRole="button"
                 accessibilityLabel={String(year)}
-                accessibilityState={{ selected: current, disabled: !allowed }}
+                {...ariaState({ selected: current, disabled: !allowed })}
                 disabled={!allowed}
                 onPress={() => {
                   setMonth({ year, month: month.month });
@@ -341,7 +341,7 @@ function Calendar({
                 testID={`${name}-day-${day}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${spokenDate(date)}${isToday ? ', today' : ''}`}
-                accessibilityState={{ selected: isSelected, disabled: !allowed }}
+                {...ariaState({ selected: isSelected, disabled: !allowed })}
                 disabled={!allowed}
                 onPress={() => {
                   onChoose(date);
@@ -392,7 +392,7 @@ function NavButton(props: {
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      {...ariaState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       style={styles.cell}

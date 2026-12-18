@@ -16,6 +16,7 @@ import { FieldController } from './FieldController';
 import { cleanValues } from './resolver';
 import { StepForm, type StepFormHandle } from './StepForm';
 import { useSchemaForm, type UseSchemaFormOptions } from './useSchemaForm';
+import { ariaState } from '../widgets/FieldShell';
 
 export interface SchemaFormRef {
   /** Validates and, when valid, calls onSubmit. */
@@ -237,7 +238,7 @@ function SubmitButton({
       testID="submit"
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: inactive, busy: isSubmitting }}
+      {...ariaState({ disabled: inactive, busy: isSubmitting })}
       disabled={inactive}
       onPress={onPress}
       style={[

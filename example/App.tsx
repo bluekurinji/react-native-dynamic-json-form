@@ -281,7 +281,7 @@ function FormDemo({
             testID={`layout-${key}`}
             accessibilityRole="radio"
             accessibilityLabel={label}
-            accessibilityState={{ checked: layout === key }}
+            aria-checked={layout === key}
             onPress={() => {
               onLayoutChange(key);
             }}
@@ -295,7 +295,7 @@ function FormDemo({
         <Pressable
           testID="option-toggle"
           accessibilityRole="button"
-          accessibilityState={{ expanded: showPrefs }}
+          aria-expanded={showPrefs}
           onPress={() => {
             setShowPrefs(!showPrefs);
           }}
@@ -312,7 +312,7 @@ function FormDemo({
               testID={`option-${key}`}
               accessibilityRole="switch"
               accessibilityLabel={label}
-              accessibilityState={{ checked: on[key] === true }}
+              aria-checked={on[key] === true}
               onPress={() => {
                 setOn({ ...on, [key]: !on[key] });
               }}

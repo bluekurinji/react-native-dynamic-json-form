@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { FieldShell, accessibilityHint } from './FieldShell';
+import { accessibilityHint, ariaState, FieldShell } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /**
@@ -47,7 +47,7 @@ export function RadioWidget(props: WidgetProps) {
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
         accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive }}
+        {...ariaState({ disabled: inactive })}
       >
         {options.map((option, index) => {
           const checked = index === selectedIndex;
@@ -58,7 +58,7 @@ export function RadioWidget(props: WidgetProps) {
               testID={`${name}-option-${index}`}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
-              accessibilityState={{ checked, selected: checked, disabled: inactive }}
+              {...ariaState({ checked, disabled: inactive })}
               disabled={inactive}
               onPress={() => {
                 choose(option.value);

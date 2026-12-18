@@ -108,3 +108,26 @@ export function toDisplayText(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return value === undefined || value === null ? '' : JSON.stringify(value);
 }
+
+export interface AccessibleState {
+  checked?: boolean;
+  selected?: boolean;
+  disabled?: boolean;
+  expanded?: boolean;
+  busy?: boolean;
+}
+
+/**
+ * A control's state as `aria-*` props. React Native reads these on Android and iOS, and React
+ * Native Web 0.21 turns them into HTML; it ignores `accessibilityState`, so a screen reader in
+ * the browser would not hear "checked" or "disabled".
+ */
+export function ariaState(state: AccessibleState) {
+  return {
+    'aria-checked': state.checked,
+    'aria-selected': state.selected,
+    'aria-disabled': state.disabled,
+    'aria-expanded': state.expanded,
+    'aria-busy': state.busy,
+  };
+}

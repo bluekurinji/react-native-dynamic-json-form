@@ -26,6 +26,7 @@ import type { Theme } from '../theme/theme';
 import { FieldController } from './FieldController';
 import { StepPager } from './StepPager';
 import type { SchemaField } from './useSchemaForm';
+import { ariaState } from '../widgets/FieldShell';
 
 export interface StepFormHandle {
   /** After a failed submit: go to the first field with an error. */
@@ -354,7 +355,7 @@ function NavButton(props: {
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      {...ariaState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       style={[

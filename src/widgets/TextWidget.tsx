@@ -1,5 +1,5 @@
 import { TextInput, type TextInputProps } from 'react-native';
-import { FieldShell, accessibilityHint, inputStyle, toDisplayText } from './FieldShell';
+import { accessibilityHint, ariaState, FieldShell, inputStyle, toDisplayText } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /** Keyboard and text settings for each kind of text box. */
@@ -104,7 +104,7 @@ export function TextBox(props: WidgetProps & { variant: TextVariant | undefined 
         maxLength={maxLength}
         accessibilityLabel={label}
         accessibilityHint={accessibilityHint(help, error)}
-        accessibilityState={{ disabled: inactive }}
+        {...ariaState({ disabled: inactive })}
         aria-invalid={Boolean(error)}
         aria-required={required}
         style={variant.multiline ? [style, { minHeight: 96 }] : style}

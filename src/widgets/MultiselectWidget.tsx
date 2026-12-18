@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { OptionValue } from '../core/types';
-import { FieldShell, accessibilityHint } from './FieldShell';
+import { accessibilityHint, ariaState, FieldShell } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /**
@@ -47,7 +47,7 @@ export function MultiselectWidget(props: WidgetProps) {
       error={error}
       theme={theme}
     >
-      <View testID={`${name}-input`} accessibilityState={{ disabled: inactive }}>
+      <View testID={`${name}-input`} {...ariaState({ disabled: inactive })}>
         {options.map((option, index) => {
           const checked = isChosen(option.value);
           return (
@@ -58,7 +58,7 @@ export function MultiselectWidget(props: WidgetProps) {
               accessibilityRole="checkbox"
               accessibilityLabel={option.label}
               accessibilityHint={index === 0 ? accessibilityHint(help, error) : undefined}
-              accessibilityState={{ checked, disabled: inactive }}
+              {...ariaState({ checked, disabled: inactive })}
               disabled={inactive}
               onPress={() => {
                 toggle(option.value);
