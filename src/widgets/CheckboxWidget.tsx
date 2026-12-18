@@ -71,6 +71,8 @@ export function CheckboxWidget(props: WidgetProps) {
           {checked ? (
             <Text
               style={{ color: theme.colors.onPrimary, fontSize: size * 0.7, lineHeight: size }}
+              // An icon in a fixed-size box: it must not grow with the system text size.
+              allowFontScaling={false}
               accessibilityElementsHidden
               importantForAccessibility="no"
             >

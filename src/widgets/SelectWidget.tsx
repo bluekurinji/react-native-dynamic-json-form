@@ -66,7 +66,6 @@ export function SelectWidget(props: WidgetProps) {
         style={[inputStyle(theme, Boolean(error), inactive), styles.button]}
       >
         <Text
-          numberOfLines={1}
           style={{
             flex: 1,
             fontSize: theme.fontSize.input,

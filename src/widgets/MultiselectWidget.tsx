@@ -91,6 +91,8 @@ export function MultiselectWidget(props: WidgetProps) {
                       fontSize: size * 0.7,
                       lineHeight: size,
                     }}
+                    // An icon in a fixed-size box: it must not grow with the system text size.
+                    allowFontScaling={false}
                     accessibilityElementsHidden
                     importantForAccessibility="no"
                   >
