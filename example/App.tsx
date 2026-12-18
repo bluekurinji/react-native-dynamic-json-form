@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   SchemaForm,
@@ -88,6 +88,19 @@ const demos: readonly (readonly [Screen, string])[] = [
 ];
 
 export default function App() {
+  // Report the engine check in the Metro terminal on launch, so a run on a device can be read
+  // without adb or a screenshot.
+  useEffect(() => {
+    const result = runAjvCheck();
+    const hermes = (
+      globalThis as { HermesInternal?: { getRuntimeProperties?: () => Record<string, unknown> } }
+    ).HermesInternal;
+    const properties = hermes?.getRuntimeProperties?.() ?? {};
+    console.log(
+      `[engine-check] ${result.ok ? 'RESULT ok' : 'RESULT FAILED'} engine=${result.engine} ` +
+        `os=${Platform.OS} ${JSON.stringify(properties)}\n${result.lines.join('\n')}`,
+    );
+  }, []);
   const [screen, setScreen] = useState<Screen | null>(null);
   const testForm = testForms.find((form) => form.key === screen);
   return (
