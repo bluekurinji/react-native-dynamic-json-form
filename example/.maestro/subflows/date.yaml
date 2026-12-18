@@ -1,0 +1,31 @@
+# Picks a date in FIELD's calendar: YEAR (four digits), MONTH (its English name), DAY.
+# Pages back through years and months, so the date must be on or before today.
+appId: host.exp.exponent
+---
+- scrollUntilVisible:
+    element:
+      id: ${FIELD}-input
+    direction: ${DIRECTION || 'DOWN'}
+    centerElement: true
+- tapOn:
+    id: ${FIELD}-input
+- tapOn:
+    id: ${FIELD}-title
+- repeat:
+    while:
+      notVisible:
+        id: ${FIELD}-year-${YEAR}
+    commands:
+      - tapOn:
+          id: ${FIELD}-previous
+- tapOn:
+    id: ${FIELD}-year-${YEAR}
+- repeat:
+    while:
+      notVisible:
+        text: '${MONTH} ${YEAR} ▾'
+    commands:
+      - tapOn:
+          id: ${FIELD}-previous
+- tapOn:
+    id: ${FIELD}-day-${DAY}

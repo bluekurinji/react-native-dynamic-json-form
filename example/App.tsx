@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import {
   SchemaForm,
   type JSONSchema,
+  type Preferences,
   type SchemaFormRef,
   type UiSchema,
 } from 'react-native-dynamic-json-form';
@@ -11,7 +12,7 @@ import { runAjvCheck } from '../scripts/hermes/runAjvCheck';
 import { FormScreen } from './forms/FormScreen';
 import { testForms } from './forms';
 
-/** Every built-in widget, plus the names the text widget stands in for. */
+/** Every built-in widget. */
 const widgetsSchema: JSONSchema = {
   type: 'object',
   required: ['name', 'cabin', 'terms'],
@@ -21,7 +22,13 @@ const widgetsSchema: JSONSchema = {
     phone: { type: 'string', title: 'Phone' },
     password: { type: 'string', title: 'Password', format: 'password', minLength: 8 },
     notes: { type: 'string', title: 'Notes (textarea)', maxLength: 500 },
-    date: { type: 'string', title: 'Date (typed until milestone 3)', format: 'date' },
+    date: {
+      type: 'string',
+      title: 'Travel date (date, from 2026)',
+      format: 'date',
+      formatMinimum: '2026-01-01',
+    },
+    pickup: { type: 'string', title: 'Pick-up time (time)', format: 'time' },
     price: { type: 'number', title: 'Price (number)', exclusiveMinimum: 0, multipleOf: 0.01 },
     bags: { type: 'integer', title: 'Bags (integer)', minimum: 0, maximum: 3, default: 1 },
     cabin: {
@@ -31,21 +38,27 @@ const widgetsSchema: JSONSchema = {
     },
     seat: {
       type: 'string',
-      title: 'Seat (radio → select until milestone 3)',
+      title: 'Seat (radio)',
       oneOf: [
         { const: 'window', title: 'Window' },
         { const: 'aisle', title: 'Aisle' },
       ],
     },
+    extras: {
+      type: 'array',
+      title: 'Extras (multiselect, up to 2)',
+      items: { enum: ['Meal', 'Wi-Fi', 'Lounge', 'Priority boarding'] },
+      uniqueItems: true,
+      maxItems: 2,
+    },
     terms: { type: 'boolean', title: 'I accept the terms (checkbox)', const: true },
-    news: { type: 'boolean', title: 'Send me news (switch → checkbox until milestone 3)' },
+    news: { type: 'boolean', title: 'Send me news (switch)' },
   },
 };
 
 const widgetsUi: UiSchema = {
   phone: { 'ui:widget': 'phone', 'ui:placeholder': '+1 403 555 0100' },
   notes: { 'ui:help': 'Up to 500 characters.' },
-  seat: { 'ui:widget': 'radio' },
   news: { 'ui:widget': 'switch' },
   terms: { 'ui:errorMessages': { const: 'Please accept the terms.' } },
 };
@@ -157,6 +170,7 @@ export default function App() {
                 schema={widgetsSchema}
                 uiSchema={widgetsUi}
                 submitLabel="Save"
+                showOptions
               />
             ) : null}
             {screen === 'flight' ? (
@@ -188,23 +202,67 @@ function MenuItem({ id, label, onPress }: { id: string; label: string; onPress: 
   );
 }
 
+/** The user preferences and colour scheme the widgets demo can switch, for trying them out. */
+const options = [
+  ['dark', 'Dark mode'],
+  ['largeText', 'Large text'],
+  ['typedDates', 'Typed dates'],
+  ['switches', 'Switches for yes/no'],
+  ['selects', 'Lists for choices'],
+] as const;
+type Option = (typeof options)[number][0];
+
 function FormDemo({
   schema,
   uiSchema,
   submitLabel,
+  showOptions = false,
 }: {
   schema: JSONSchema;
   uiSchema: UiSchema;
   submitLabel: string;
+  showOptions?: boolean;
 }) {
   const ref = useRef<SchemaFormRef>(null);
   const [result, setResult] = useState('');
+  const [on, setOn] = useState<Partial<Record<Option, boolean>>>({});
+  const preferences = useMemo<Preferences>(
+    () => ({
+      largeText: on.largeText === true,
+      ...(on.typedDates ? { dateInput: 'typed' as const } : {}),
+      ...(on.switches ? { booleanInput: 'switch' as const } : {}),
+      ...(on.selects ? { choiceInput: 'select' as const } : {}),
+    }),
+    [on],
+  );
   return (
     <View>
+      {showOptions ? (
+        <View style={styles.options}>
+          {options.map(([key, label]) => (
+            <Pressable
+              key={key}
+              testID={`option-${key}`}
+              accessibilityRole="switch"
+              accessibilityLabel={label}
+              accessibilityState={{ checked: on[key] === true }}
+              onPress={() => {
+                setOn({ ...on, [key]: !on[key] });
+              }}
+              style={[styles.option, on[key] ? styles.optionOn : null]}
+            >
+              <Text style={on[key] ? styles.optionTextOn : styles.optionText}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <SchemaForm
         ref={ref}
         schema={schema}
         uiSchema={uiSchema}
+        preferences={preferences}
+        colorScheme={on.dark ? 'dark' : 'light'}
+        style={{ padding: 8, borderRadius: 8 }}
         submitLabel={submitLabel}
         onSubmit={(data) => {
           setResult(`Submitted:\n${JSON.stringify(data, null, 2)}`);
@@ -261,4 +319,16 @@ const styles = StyleSheet.create({
   result: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13 },
   secondary: { alignItems: 'center', padding: 12, marginVertical: 8 },
   secondaryText: { color: '#0b57d0', fontSize: 16 },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  option: {
+    borderWidth: 1,
+    borderColor: '#0b57d0',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    justifyContent: 'center',
+  },
+  optionOn: { backgroundColor: '#0b57d0' },
+  optionText: { color: '#0b57d0' },
+  optionTextOn: { color: '#ffffff' },
 });

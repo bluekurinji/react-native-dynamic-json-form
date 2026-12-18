@@ -1,0 +1,12 @@
+# Taps the radio button labelled LABEL in the radio group FIELD.
+appId: host.exp.exponent
+---
+- scrollUntilVisible:
+    element:
+      id: ${FIELD}-input
+    direction: ${DIRECTION || 'DOWN'}
+    centerElement: true
+- tapOn:
+    text: ${LABEL}
+    childOf:
+      id: ${FIELD}-input

@@ -6,13 +6,13 @@ tags: [forms]
 
 # The default "XXXL" is not a choice: submit is blocked on size only.
 - runFlow: { file: subflows/pick.yaml, env: { FIELD: rating, LABEL: '4' } }
-- runFlow: { file: subflows/pick.yaml, env: { FIELD: priority, LABEL: 'None' } }
+- runFlow: { file: subflows/radio.yaml, env: { FIELD: priority, LABEL: 'None' } }
 - runFlow: subflows/submit.yaml
 - assertVisible: { id: status, text: 'Blocked: size' }
 
-# The empty-string colour has a visible label and can be picked.
-- runFlow: { file: subflows/pick.yaml, env: { FIELD: color, LABEL: '\(empty\)', DIRECTION: UP } }
-- assertVisible: { id: color-input, text: '\(empty\)' }
+# The empty-string colour has a visible label and can be picked (a radio group: 3 choices).
+- runFlow: { file: subflows/radio.yaml, env: { FIELD: color, LABEL: '\(empty\)', DIRECTION: UP } }
+- assertVisible: { text: '\(empty\)', checked: true, childOf: { id: color-input } }
 - runFlow: { file: subflows/pick.yaml, env: { FIELD: size, LABEL: 'M', DIRECTION: UP } }
 - runFlow: subflows/submit.yaml
 - assertVisible: { id: status, text: 'Submitted' }

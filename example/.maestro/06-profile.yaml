@@ -15,7 +15,9 @@ tags: [forms]
 # Only the visibly wrong value blocks: the impossible date.
 - runFlow: subflows/submit.yaml
 - assertVisible: { id: status, text: 'Blocked: birthday' }
-- runFlow: { file: subflows/type.yaml, env: { FIELD: birthday, TEXT: '1990-02-28', DIRECTION: UP } }
+- runFlow:
+    file: subflows/date.yaml
+    env: { FIELD: birthday, YEAR: '1990', MONTH: February, DAY: '28', DIRECTION: UP }
 - runFlow: subflows/submit.yaml
 - assertVisible: { id: status, text: 'Submitted' }
 - assertVisible: { id: out-age, text: 'age=42' }

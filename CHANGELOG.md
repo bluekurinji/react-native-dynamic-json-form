@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Every widget in the requirements has its own component: `textarea`, `email`, `phone`,
+  `password`, `integer`, `switch`, `radio`, `multiselect`, `date` and `time`, all in plain
+  React Native. Arrays of choices render (as checkboxes) instead of being skipped.
+- `date`: a calendar giving `YYYY-MM-DD`, limited by `formatMinimum` / `formatMaximum`, with a
+  year grid for distant dates.
+- `time`: hour and minute grids giving `HH:MM:SS` with an offset, as `format: time` requires.
+- Dark mode: the form follows the device setting; `colorScheme` forces a mode; the `theme`
+  prop takes `light` / `dark` overrides. `darkTheme` and `resolveTheme` are exported.
+- The `largeText` preference makes every font size 1.3 times larger.
+- Plain-English messages for `formatMinimum`, `formatMaximum` and their exclusive forms.
+
+### Changed
+
+- Fields with 4 or fewer choices now show radio buttons by default, as the default rules
+  always said; until now the select stood in for `radio`.
+- Password fields use the cross-platform `current-password` autofill hint (`password` is
+  Android-only).
+
+### Deprecated
+
+- `widgetStandIns` is empty: nothing stands in for another widget any more. It will be removed
+  in 1.0.
+
 ### Fixed
 
 Found by the six example forms in `example/forms` (see `TEST_REPORT.md`).
