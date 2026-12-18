@@ -170,3 +170,38 @@ describe('getSharedValidator', () => {
     expect(shared.compile({ ...schema })).toBe(shared.compile(schema));
   });
 });
+
+describe('multipleOf with decimals', () => {
+  it.each([
+    [19.99, 0.01],
+    [0.07, 0.01],
+    [0.15, 0.05],
+    [123456789.99, 0.01],
+    [1e-7, 1e-8],
+    [-0.3, 0.1],
+    [7.5, 0.5],
+    [12, 3],
+  ])('accepts %p as a multiple of %p', (value, divisor) => {
+    expect(validate({ multipleOf: divisor }, value).valid).toBe(true);
+  });
+
+  it.each([
+    [19.999, 0.01],
+    [2.25, 0.5],
+    [10, 3],
+  ])('rejects %p as a multiple of %p, with the usual error', (value, divisor) => {
+    const result = validate({ multipleOf: divisor }, value);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        keyword: 'multipleOf',
+        instancePath: '',
+        params: { multipleOf: divisor },
+      }),
+    ]);
+  });
+
+  it('ignores values that are not numbers', () => {
+    expect(validate({ multipleOf: 0.01 }, 'text').valid).toBe(true);
+  });
+});

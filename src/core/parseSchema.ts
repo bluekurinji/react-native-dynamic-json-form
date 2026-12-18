@@ -151,19 +151,24 @@ export function orderKeys(keys: string[], order: unknown): string[] {
   return [...listed.slice(0, star), ...rest, ...listed.slice(star + 1)];
 }
 
+/** A choice's label from its value. An empty string gets "(empty)" so it can be seen and tapped. */
+function optionLabel(value: OptionValue): string {
+  return value === '' ? '(empty)' : String(value);
+}
+
 /** Choices from `enum`, or from a `oneOf`/`anyOf` whose entries are all `const`. */
 export function getOptions(schema: JSONSchema): FieldOption[] | undefined {
   if (Array.isArray(schema.enum)) {
     const values = schema.enum;
     if (values.length === 0 || !values.every(isOptionValue)) return undefined;
-    return values.map((value) => ({ value, label: String(value) }));
+    return values.map((value) => ({ value, label: optionLabel(value) }));
   }
   const list = schema.oneOf ?? schema.anyOf;
   if (!Array.isArray(list) || list.length === 0) return undefined;
   const options: FieldOption[] = [];
   for (const entry of list) {
     if (!isPlainObject(entry) || !isOptionValue(entry.const)) return undefined;
-    const label = typeof entry.title === 'string' ? entry.title : String(entry.const);
+    const label = typeof entry.title === 'string' ? entry.title : optionLabel(entry.const);
     options.push({ value: entry.const, label });
   }
   return options;

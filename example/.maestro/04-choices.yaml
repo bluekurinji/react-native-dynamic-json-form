@@ -1,0 +1,22 @@
+appId: host.exp.exponent
+name: 4. Preferences form (choices)
+tags: [forms]
+---
+- runFlow: { file: subflows/open-form.yaml, env: { FORM: choices } }
+
+# The default "XXXL" is not a choice: submit is blocked on size only.
+- runFlow: { file: subflows/pick.yaml, env: { FIELD: rating, LABEL: '4' } }
+- runFlow: { file: subflows/radio.yaml, env: { FIELD: priority, LABEL: 'None' } }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Blocked: size' }
+
+# The empty-string colour has a visible label and can be picked (a radio group: 3 choices).
+- runFlow: { file: subflows/radio.yaml, env: { FIELD: color, LABEL: '\(empty\)', DIRECTION: UP } }
+- assertVisible: { text: '\(empty\)', checked: true, childOf: { id: color-input } }
+- runFlow: { file: subflows/pick.yaml, env: { FIELD: size, LABEL: 'M', DIRECTION: UP } }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Submitted' }
+- assertVisible: { id: out-size, text: 'size="M"' }
+- assertVisible: { id: out-rating, text: 'rating=4' }
+- assertVisible: { id: out-priority, text: 'priority=0' }
+- assertVisible: { id: out-color, text: 'color=""' }

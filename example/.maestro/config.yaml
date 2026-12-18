@@ -1,0 +1,14 @@
+# Maestro workspace for the example app. Run from example/: maestro test .maestro
+# (see .maestro/README.md for the WSL2 + Windows emulator setup).
+flows:
+  - '*.yaml'
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-signup
+    - 02-shipping
+    - 03-order
+    - 04-choices
+    - 05-survey
+    - 06-profile
+    - 07-steps

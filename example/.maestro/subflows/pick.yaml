@@ -1,0 +1,14 @@
+# Opens the select for FIELD and picks the option labelled LABEL.
+appId: host.exp.exponent
+---
+- scrollUntilVisible:
+    element:
+      id: ${FIELD}-input
+    direction: ${DIRECTION || 'DOWN'}
+    centerElement: true
+- tapOn:
+    id: ${FIELD}-input
+- tapOn:
+    text: ${LABEL}
+    childOf:
+      id: ${FIELD}-options

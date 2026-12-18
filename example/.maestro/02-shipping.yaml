@@ -1,0 +1,35 @@
+appId: host.exp.exponent
+name: 2. Shipping form (nested objects, $ref, odd keys)
+tags: [forms]
+---
+- runFlow: { file: subflows/open-form.yaml, env: { FORM: shipping } }
+
+# Nested ui:order puts Country first; the dotted key is skipped and reported.
+- assertVisible: { id: shipping.country-label, above: { id: shipping.street-label } }
+- assertNotVisible: { id: apt.unit-input }
+- scrollUntilVisible: { element: { id: unsupported } }
+- assertVisible: { id: unsupported, text: 'Skipped: 1' }
+
+# Missing nested fields are reported on those fields; the untouched optional
+# billing address is not required.
+- runFlow: subflows/submit.yaml
+- assertVisible:
+    id: status
+    text: 'Blocked: shipping\.street, shipping\.city, shipping\.postalCode'
+- assertNotVisible: { id: form-errors }
+
+# Fill the required address and a hyphenated key; type in billing and clear it again.
+- runFlow:
+    { file: subflows/type.yaml, env: { FIELD: shipping.street, TEXT: '1 Main St', DIRECTION: UP } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: shipping.city, TEXT: 'Calgary' } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: shipping.postalCode, TEXT: 'T2P 1J9' } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: gift-note, TEXT: 'Happy birthday!' } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: billing.city, TEXT: 'Banff' } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: billing.city, TEXT: '' } }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Submitted' }
+- assertVisible:
+    id: out-shipping
+    text: 'shipping=\{"street":"1 Main St","city":"Calgary","postalCode":"T2P 1J9"\}'
+- assertVisible: { id: out-gift-note, text: 'gift-note="Happy birthday!"' }
+- assertNotVisible: { id: out-billing }

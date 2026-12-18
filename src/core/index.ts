@@ -13,3 +13,5 @@ export type { ErrorObject, ValidationResult, Validator, ValidatorOptions } from 
 export { mapErrors, defaultErrorMessage, interpolate } from './mapErrors';
 export type { MapErrorsOptions } from './mapErrors';
 export { getDefaultValues } from './defaults';
+export { FORM_LAYOUTS, isFormLayout, resolveLayout } from './layout';
+export type { FormLayout } from './layout';

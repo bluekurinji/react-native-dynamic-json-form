@@ -1,0 +1,37 @@
+appId: host.exp.exponent
+name: 3. Order form (numbers)
+tags: [forms]
+---
+- runFlow: { file: subflows/open-form.yaml, env: { FORM: order } }
+
+# Cents and 5-cent steps pass multipleOf despite floating point.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: price, TEXT: '19.99' } }
+- assertNotVisible: { id: price-error }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: tip, TEXT: '0.15' } }
+- assertNotVisible: { id: tip-error }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: price, TEXT: '19.999', DIRECTION: UP } }
+- assertVisible: { id: price-error, text: 'Must be a multiple of 0\.01\.' }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: price, TEXT: '0.07' } }
+- assertNotVisible: { id: price-error }
+
+# A negative number: the minus sign must survive (signed keyboard), "-" alone is kept while typing.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: storageTemp, TEXT: '-' } }
+- assertVisible: { id: storageTemp-input, text: '-' }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: storageTemp, TEXT: '-12' } }
+
+# 3.0 is a whole number; 2.5 is not.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: quantity, TEXT: '3.0', DIRECTION: UP } }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: boxes, TEXT: '2.5' } }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Blocked: boxes' }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: boxes, TEXT: '', DIRECTION: UP } }
+- runFlow: subflows/submit.yaml
+- assertVisible: { id: status, text: 'Submitted' }
+- assertVisible: { id: out-price, text: 'price=0\.07' }
+- assertVisible: { id: out-tip, text: 'tip=0\.15' }
+- assertVisible: { id: out-storageTemp, text: 'storageTemp=-12' }
+- assertVisible: { id: out-quantity, text: 'quantity=3' }
+
+# Zero is not above exclusiveMinimum 0.
+- runFlow: { file: subflows/type.yaml, env: { FIELD: price, TEXT: '0', DIRECTION: UP } }
+- assertVisible: { id: price-error }

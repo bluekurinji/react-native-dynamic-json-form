@@ -15,7 +15,8 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["jest", "node"]
+    "types": ["jest", "node"],
+    "paths": { "react-native-dynamic-json-form": ["./src/index.ts"] }
   },
   "include": ["src", "tests", "scripts"]
 }

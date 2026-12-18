@@ -82,13 +82,16 @@ export function SelectWidget(props: WidgetProps) {
         </Text>
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <Pressable
-          testID={`${name}-backdrop`}
-          accessibilityLabel="Close"
-          accessibilityRole="button"
-          style={styles.backdrop}
-          onPress={close}
-        >
+        {/* The backdrop sits behind the sheet, not around it: React Native Web renders a
+            button role as an HTML <button>, and the options must not be nested inside it. */}
+        <View style={styles.overlay}>
+          <Pressable
+            testID={`${name}-backdrop`}
+            accessibilityLabel="Close"
+            accessibilityRole="button"
+            style={StyleSheet.absoluteFill}
+            onPress={close}
+          />
           <View
             testID={`${name}-options`}
             accessibilityViewIsModal
@@ -100,7 +103,6 @@ export function SelectWidget(props: WidgetProps) {
                 padding: theme.spacing.sm,
               },
             ]}
-            onStartShouldSetResponder={() => true}
           >
             <Text
               accessibilityRole="header"
@@ -162,7 +164,7 @@ export function SelectWidget(props: WidgetProps) {
               ) : null}
             </ScrollView>
           </View>
-        </Pressable>
+        </View>
       </Modal>
     </FieldShell>
   );
@@ -170,7 +172,7 @@ export function SelectWidget(props: WidgetProps) {
 
 const styles = StyleSheet.create({
   button: { flexDirection: 'row', alignItems: 'center' },
-  backdrop: {
+  overlay: {
     flex: 1,
     justifyContent: 'center',
     padding: 24,

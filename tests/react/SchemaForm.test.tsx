@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createRef, type RefObject } from 'react';
-import { Text } from 'react-native';
+import { Text, useColorScheme } from 'react-native';
 import type { JSONSchema, MappedErrors, UiSchema } from '../../src/core/types';
 import { SchemaForm, type SchemaFormRef } from '../../src/react/SchemaForm';
-import type { WidgetProps } from '../../src/widgets/types';
+import { LARGE_TEXT_SCALE, darkTheme, defaultTheme } from '../../src/theme';
+import type { WidgetProps, Widgets } from '../../src/widgets/types';
 
 const schema: JSONSchema = {
   type: 'object',
@@ -34,8 +35,7 @@ function mounted(ref: RefObject<SchemaFormRef | null>): SchemaFormRef {
 
 async function fillValid() {
   await fireEvent.changeText(screen.getByTestId('from-input'), 'YYC');
-  await fireEvent.press(screen.getByTestId('cabin-input'));
-  await fireEvent.press(screen.getByText('Business'));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Business' }));
 }
 
 describe('SchemaForm', () => {
@@ -43,7 +43,8 @@ describe('SchemaForm', () => {
     await render(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
     expect(screen.getByTestId('from-input').type).toBe('TextInput');
     expect(screen.getByTestId('passengers-input')).toHaveDisplayValue('1');
-    expect(screen.getByLabelText('Cabin: not selected')).toBeOnTheScreen();
+    expect(screen.getByTestId('cabin-input')).toHaveProp('accessibilityRole', 'radiogroup');
+    expect(screen.getAllByRole('radio', { checked: false })).toHaveLength(2);
     expect(screen.getByRole('checkbox', { name: 'Flexible dates' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeOnTheScreen();
   });
@@ -219,22 +220,57 @@ describe('SchemaForm', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('No widget named "fancy"'));
   });
 
-  it('skips a field with no widget yet, with a warning, unless warnings are off', async () => {
+  // Every built-in now has a component, so only a `widgets` prop that maps a name to
+  // undefined (say, a spread of a partial object) leaves a field with nothing to render.
+  it('skips a field when no widget is left, with a warning, unless warnings are off', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const rated: JSONSchema = {
+      type: 'object',
+      properties: { stars: { type: 'integer' }, note: { type: 'string' } },
+    };
+    const ui: UiSchema = { stars: { 'ui:widget': 'rating' } };
+    const widgets = { integer: undefined } as unknown as Widgets;
+    const { rerender } = await render(
+      <SchemaForm schema={rated} uiSchema={ui} widgets={widgets} onSubmit={jest.fn()} />,
+    );
+    expect(screen.queryByTestId('stars-input')).toBeNull();
+    expect(screen.getByTestId('note-input')).toBeOnTheScreen();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Skipped field "stars"'));
+    warn.mockClear();
+    await rerender(
+      <SchemaForm
+        schema={rated}
+        uiSchema={ui}
+        widgets={widgets}
+        warn={false}
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('renders an array of choices as checkboxes and submits the chosen values', async () => {
+    const onSubmit = jest.fn();
     const tags: JSONSchema = {
       type: 'object',
       properties: {
-        tags: { type: 'array', items: { enum: ['a', 'b'] } },
-        note: { type: 'string' },
+        tags: { type: 'array', items: { enum: ['a', 'b', 'c'] }, uniqueItems: true, maxItems: 2 },
       },
     };
-    const { rerender } = await render(<SchemaForm schema={tags} onSubmit={jest.fn()} />);
-    expect(screen.queryByTestId('tags-input')).toBeNull();
-    expect(screen.getByTestId('note-input')).toBeOnTheScreen();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Skipped field "tags"'));
-    warn.mockClear();
-    await rerender(<SchemaForm schema={tags} warn={false} onSubmit={jest.fn()} />);
-    expect(warn).not.toHaveBeenCalled();
+    await render(<SchemaForm schema={tags} onSubmit={onSubmit} />);
+    for (const name of ['c', 'a', 'b']) {
+      await fireEvent.press(screen.getByRole('checkbox', { name }));
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('tags-error')).toBeOnTheScreen();
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'b' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({ tags: ['a', 'c'] });
+    });
   });
 
   it('reports unsupported parts through onUnsupported', async () => {
@@ -259,6 +295,55 @@ describe('SchemaForm', () => {
       />,
     );
     expect(screen.getByTestId('submit')).toHaveStyle({ backgroundColor: '#ff0000' });
+  });
+
+  // React Native's Jest preset replaces useColorScheme with a jest.fn returning 'light'.
+  it('follows the device dark mode, unless colorScheme forces one', async () => {
+    const deviceScheme = jest.mocked(useColorScheme);
+    deviceScheme.mockReturnValue('dark');
+    try {
+      const { rerender } = await render(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('submit')).toHaveStyle({
+        backgroundColor: darkTheme.colors.primary,
+      });
+      expect(screen.getByTestId('from-label')).toHaveStyle({ color: darkTheme.colors.text });
+      await rerender(<SchemaForm schema={schema} colorScheme="light" onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('submit')).toHaveStyle({
+        backgroundColor: defaultTheme.colors.primary,
+      });
+      deviceScheme.mockReturnValue(null);
+      await rerender(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('from-label')).toHaveStyle({ color: defaultTheme.colors.text });
+      await rerender(<SchemaForm schema={schema} colorScheme="dark" onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('from-label')).toHaveStyle({ color: darkTheme.colors.text });
+    } finally {
+      deviceScheme.mockReturnValue('light');
+    }
+  });
+
+  it('applies per-mode theme overrides', async () => {
+    await render(
+      <SchemaForm
+        schema={schema}
+        colorScheme="dark"
+        theme={{ dark: { colors: { primary: '#00ff00' } }, light: { colors: { primary: 'x' } } }}
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('submit')).toHaveStyle({ backgroundColor: '#00ff00' });
+  });
+
+  it('makes text larger with the largeText preference', async () => {
+    const { rerender } = await render(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
+    expect(screen.getByTestId('from-label')).toHaveStyle({
+      fontSize: defaultTheme.fontSize.label,
+    });
+    await rerender(
+      <SchemaForm schema={schema} preferences={{ largeText: true }} onSubmit={jest.fn()} />,
+    );
+    expect(screen.getByTestId('from-label')).toHaveStyle({
+      fontSize: Math.round(defaultTheme.fontSize.label * LARGE_TEXT_SCALE),
+    });
   });
 
   it('uses submitLabel, and hideSubmit with ref.submit()', async () => {

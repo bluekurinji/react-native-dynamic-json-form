@@ -12,7 +12,7 @@ import type {
   MappedErrors,
   TranslateError,
 } from '../core/types';
-import { isPlainObject } from '../core/utils';
+import { isPlainObject, resolvePointer } from '../core/utils';
 import { getSharedValidator, type Validator } from '../core/validate';
 
 export interface SchemaResolverOptions {
@@ -39,8 +39,8 @@ export interface SchemaRootError extends HookFieldError {
  * A React Hook Form resolver that validates with Ajv against the JSON Schema directly and
  * writes messages through mapErrors, so `ui:errorMessages` and `translateError` apply.
  *
- * Values are cleaned first (`undefined` removed). On success React Hook Form receives the
- * cleaned values, which is what `onSubmit` gets. Errors for fields that are not rendered go
+ * Values are cleaned first (see cleanValues and pruneValues). On success React Hook Form
+ * receives the cleaned values, which is what `onSubmit` gets. Errors for fields that are not rendered go
  * to `errors.root`, with the full list in `errors.root.formErrors`.
  */
 export function createSchemaResolver(options: SchemaResolverOptions): Resolver {
@@ -48,7 +48,7 @@ export function createSchemaResolver(options: SchemaResolverOptions): Resolver {
   const validator = options.validator ?? getSharedValidator();
 
   return (values) => {
-    const data = cleanValues(values);
+    const data = pruneValues(cleanValues(values), validationSchema);
     const result = validator.validate(validationSchema, data);
     if (result.valid) return { values: data, errors: {} };
     const mapped = mapErrors(result.errors, fields, { translateError });
@@ -106,6 +106,65 @@ export function fromHookErrors(
 export function cleanValues(values: FieldValues): Record<string, unknown> {
   const cleaned = clean(values);
   return isPlainObject(cleaned) ? cleaned : {};
+}
+
+/**
+ * Values shaped for the schema before validation, without changing anything the user sees:
+ * - an optional nested object left empty is removed, so an untouched optional section (say a
+ *   billing address) does not demand its required fields;
+ * - keys an object's schema forbids (`additionalProperties: false`) are removed, such as
+ *   extra keys in `formData` from a server; the form cannot show them, so they must not block it.
+ */
+export function pruneValues(
+  values: Record<string, unknown>,
+  schema: JSONSchema,
+): Record<string, unknown> {
+  const pruned = prune(values, schema, schema);
+  return isPlainObject(pruned) ? pruned : {};
+}
+
+function prune(value: unknown, node: JSONSchema, root: JSONSchema): unknown {
+  const schema = deref(node, root);
+  if (!isPlainObject(value) || !schema) return value;
+  const properties = isPlainObject(schema.properties) ? schema.properties : {};
+  const patterns = isPlainObject(schema.patternProperties)
+    ? Object.keys(schema.patternProperties)
+    : [];
+  const required = Array.isArray(schema.required) ? schema.required : [];
+  const result: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const property = Object.prototype.hasOwnProperty.call(properties, key)
+      ? properties[key]
+      : undefined;
+    if (!isPlainObject(property)) {
+      const allowed =
+        schema.additionalProperties !== false || patterns.some((p) => new RegExp(p, 'u').test(key));
+      if (allowed) result[key] = item;
+      continue;
+    }
+    const next = prune(item, property, root);
+    const emptyObject = isPlainObject(next) && Object.keys(next).length === 0;
+    if (emptyObject && !required.includes(key)) continue;
+    result[key] = next;
+  }
+  return result;
+}
+
+/** The schema behind local `$ref`s, or undefined when it cannot be followed. */
+function deref(node: JSONSchema, root: JSONSchema): JSONSchema | undefined {
+  let current = node;
+  const chain = new Set<string>();
+  while (typeof current.$ref === 'string') {
+    const ref = current.$ref;
+    if (chain.has(ref)) return undefined;
+    chain.add(ref);
+    const target = resolvePointer(root, ref);
+    if (!target) return undefined;
+    const siblings: JSONSchema = { ...current };
+    delete siblings.$ref;
+    current = { ...target, ...siblings };
+  }
+  return current;
 }
 
 function clean(value: unknown): unknown {

@@ -73,13 +73,31 @@ describe('NumberWidget', () => {
     expect(screen.getByLabelText('Field')).toBeOnTheScreen();
   });
 
-  it('uses the decimal keyboard for numbers and the number pad for integers', async () => {
-    const { rerender } = await render(<NumberWidget {...numberProps()} />);
-    expect(screen.getByTestId('field-input').props.keyboardType).toBe('decimal-pad');
-    await rerender(<NumberWidget {...numberProps({ widget: 'integer' })} />);
+  it('uses the decimal pad for numbers and the number pad for integers that cannot be negative', async () => {
+    const schema = { type: 'number' as const, minimum: 0 };
+    const { rerender } = await render(<NumberWidget {...numberProps({ schema })} />);
+    expect(screen.getByTestId('field-input').props).toMatchObject({
+      keyboardType: 'decimal-pad',
+      inputMode: 'decimal',
+    });
+    await rerender(<NumberWidget {...numberProps({ widget: 'integer', schema })} />);
     expect(screen.getByTestId('field-input').props.keyboardType).toBe('number-pad');
-    const props = numberProps();
+    const props = numberProps({ schema: { type: 'integer', exclusiveMinimum: 0 } });
     await rerender(<NumberWidget {...props} field={{ ...props.field, type: 'integer' }} />);
-    expect(screen.getByTestId('field-input').props.keyboardType).toBe('number-pad');
+    expect(screen.getByTestId('field-input').props).toMatchObject({
+      keyboardType: 'number-pad',
+      inputMode: 'numeric',
+    });
+  });
+
+  it.each([
+    ['no minimum', { type: 'number' as const }],
+    ['a negative minimum', { type: 'number' as const, minimum: -50 }],
+    ['a negative exclusiveMinimum', { type: 'integer' as const, exclusiveMinimum: -1 }],
+  ])('uses the signed numeric keyboard when the value can be negative: %s', async (_, schema) => {
+    await render(<NumberWidget {...numberProps({ schema })} />);
+    const input = screen.getByTestId('field-input');
+    expect(input.props.keyboardType).toBe('numeric');
+    expect(input.props.inputMode).toBeUndefined();
   });
 });

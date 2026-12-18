@@ -1,0 +1,17 @@
+# Replaces the text in field FIELD with TEXT (TEXT may be empty), then leaves the field.
+appId: host.exp.exponent
+---
+- scrollUntilVisible:
+    element:
+      id: ${FIELD}-input
+    direction: ${DIRECTION || 'DOWN'}
+    centerElement: true
+- tapOn:
+    id: ${FIELD}-input
+- eraseText: 60
+- runFlow:
+    when:
+      true: ${TEXT != ''}
+    commands:
+      - inputText: ${TEXT}
+- hideKeyboard

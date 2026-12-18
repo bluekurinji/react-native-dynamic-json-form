@@ -13,8 +13,9 @@ import type {
   UnsupportedFeature,
   WidgetName,
 } from '../core/types';
+import { isPlainObject } from '../core/utils';
 import type { Validator } from '../core/validate';
-import { resolveWidget } from '../widgets';
+import { parseNumber, resolveWidget } from '../widgets';
 import type { WidgetComponent, Widgets } from '../widgets/types';
 import { cleanValues, createSchemaResolver, fromHookErrors } from './resolver';
 
@@ -94,8 +95,8 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
 
   const formDataKey = JSON.stringify(formData ?? null);
   const defaultValues = useMemo(
-    () => getDefaultValues(parsed.validationSchema, formData),
-    [parsed, formDataKey],
+    () => initialValues(parsed.validationSchema, fields, formData),
+    [parsed, fields, formDataKey],
   );
 
   const resolver = useMemo(
@@ -143,9 +144,9 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
 
   const reset = useCallback(
     (values?: Record<string, unknown>) => {
-      form.reset(values ? getDefaultValues(parsed.validationSchema, values) : defaultValues);
+      form.reset(values ? initialValues(parsed.validationSchema, fields, values) : defaultValues);
     },
-    [form, parsed, defaultValues],
+    [form, parsed, fields, defaultValues],
   );
 
   const getValues = useCallback(() => cleanValues(form.getValues()), [form]);
@@ -160,6 +161,46 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
     getValues,
     toErrors,
   };
+}
+
+/**
+ * Schema defaults with `formData` on top, each rendered field's value read the way its widget
+ * reads typed text. Data from a server often has numbers and booleans as strings ("42",
+ * "true") and blanks as "": shown as typed, they would fail validation with no visible cause.
+ */
+function initialValues(
+  schema: JSONSchema,
+  fields: readonly SchemaField[],
+  formData: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const values = getDefaultValues(schema, formData);
+  for (const field of fields) {
+    const parent = parentOf(values, field.path);
+    const key = field.path[field.path.length - 1];
+    if (!parent || key === undefined || !Object.prototype.hasOwnProperty.call(parent, key)) {
+      continue;
+    }
+    // An empty box holds `undefined`, which cleanValues drops before validation.
+    parent[key] = fromText(field, parent[key]);
+  }
+  return values;
+}
+
+/** A string value as the field's widget would store it; other values unchanged. */
+function fromText(field: SchemaField, value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  if (field.options?.some((option) => option.value === value)) return value;
+  if (field.type === 'number' || field.type === 'integer') return parseNumber(value);
+  if (field.type === 'boolean') return value === 'true' ? true : value === 'false' ? false : value;
+  return value === '' ? undefined : value;
+}
+
+function parentOf(values: Record<string, unknown>, path: readonly string[]) {
+  let node: unknown = values;
+  for (const key of path.slice(0, -1)) {
+    node = isPlainObject(node) ? node[key] : undefined;
+  }
+  return isPlainObject(node) ? node : undefined;
 }
 
 function buildFields(

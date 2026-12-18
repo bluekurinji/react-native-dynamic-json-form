@@ -243,6 +243,17 @@ describe('getOptions', () => {
     expect(getOptions({ anyOf: [{ const: 1 }] })).toEqual([{ value: 1, label: '1' }]);
   });
 
+  it('labels an empty-string value "(empty)" so it can be seen and tapped', () => {
+    expect(getOptions({ enum: ['', 'red'] })).toEqual([
+      { value: '', label: '(empty)' },
+      { value: 'red', label: 'red' },
+    ]);
+    expect(getOptions({ oneOf: [{ const: '' }, { const: '', title: 'None' }] })).toEqual([
+      { value: '', label: '(empty)' },
+      { value: '', label: 'None' },
+    ]);
+  });
+
   it('prefers enum over oneOf', () => {
     expect(getOptions({ enum: ['x'], oneOf: [{ const: 'y' }] })).toEqual([
       { value: 'x', label: 'x' },

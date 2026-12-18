@@ -1,0 +1,29 @@
+# Opens the example app in Expo Go and then the test form named by FORM.
+# APP_URL defaults to Metro on the emulator's own localhost (after `adb reverse tcp:8081 tcp:8081`).
+appId: host.exp.exponent
+---
+- openLink: ${APP_URL || 'exp://127.0.0.1:8081'}
+# Expo Go shows its developer-menu introduction on first launch.
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - tapOn: 'Continue'
+- runFlow:
+    when:
+      visible:
+        id: back
+    commands:
+      - tapOn:
+          id: back
+- extendedWaitUntil:
+    visible:
+      id: home
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: open-${FORM}
+- tapOn:
+    id: open-${FORM}
+- assertVisible:
+    id: form-${FORM}

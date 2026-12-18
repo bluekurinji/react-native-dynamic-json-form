@@ -1,50 +1,70 @@
 import type { BuiltInWidget } from '../core/types';
 import { CheckboxWidget } from './CheckboxWidget';
+import { DateWidget } from './DateWidget';
+import { EmailWidget } from './EmailWidget';
+import { IntegerWidget } from './IntegerWidget';
+import { MultiselectWidget } from './MultiselectWidget';
 import { NumberWidget } from './NumberWidget';
+import { PasswordWidget } from './PasswordWidget';
+import { PhoneWidget } from './PhoneWidget';
+import { RadioWidget } from './RadioWidget';
 import { SelectWidget } from './SelectWidget';
+import { SwitchWidget } from './SwitchWidget';
+import { TextareaWidget } from './TextareaWidget';
 import { TextWidget } from './TextWidget';
+import { TimeWidget } from './TimeWidget';
 import type { WidgetComponent, Widgets } from './types';
 
-export { CheckboxWidget, NumberWidget, SelectWidget, TextWidget };
+export {
+  CheckboxWidget,
+  DateWidget,
+  EmailWidget,
+  IntegerWidget,
+  MultiselectWidget,
+  NumberWidget,
+  PasswordWidget,
+  PhoneWidget,
+  RadioWidget,
+  SelectWidget,
+  SwitchWidget,
+  TextareaWidget,
+  TextWidget,
+  TimeWidget,
+};
 export { parseNumber } from './NumberWidget';
 export { FieldShell } from './FieldShell';
 export type { FieldShellProps } from './FieldShell';
 export type { WidgetComponent, WidgetProps, Widgets } from './types';
 
-/** The built-in widgets that have their own component. */
-export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetComponent>>> = {
+/** Every built-in widget name and its component. */
+export const builtInWidgets: Readonly<Record<BuiltInWidget, WidgetComponent>> = {
   text: TextWidget,
+  textarea: TextareaWidget,
+  email: EmailWidget,
+  phone: PhoneWidget,
+  password: PasswordWidget,
   number: NumberWidget,
+  integer: IntegerWidget,
   checkbox: CheckboxWidget,
   select: SelectWidget,
+  date: DateWidget,
+  time: TimeWidget,
+  multiselect: MultiselectWidget,
+  radio: RadioWidget,
+  switch: SwitchWidget,
 };
 
 /**
- * Built-in names without their own component yet, and the widget that stands in.
- * `multiselect` has no stand-in: those fields are not rendered until it exists.
+ * @deprecated Every built-in widget has its own component since 0.2.0, so nothing stands in
+ * for another. Kept, empty, so existing imports keep working; it will be removed in 1.0.
  */
-export const widgetStandIns: Readonly<Partial<Record<BuiltInWidget, BuiltInWidget>>> = {
-  textarea: 'text',
-  email: 'text',
-  phone: 'text',
-  password: 'text',
-  date: 'text',
-  time: 'text',
-  integer: 'number',
-  radio: 'select',
-  switch: 'checkbox',
-};
+export const widgetStandIns: Readonly<Partial<Record<BuiltInWidget, BuiltInWidget>>> =
+  Object.freeze({});
 
-/**
- * The component for a widget name: from `widgets` first, then the built-ins, then the
- * built-in stand-in. Undefined when there is none.
- */
+/** The component for a widget name: from `widgets` first, then the built-ins. */
 export function resolveWidget(name: string, widgets: Widgets = {}): WidgetComponent | undefined {
   if (hasOwn(widgets, name)) return widgets[name];
-  if (hasOwn(builtInWidgets, name)) return builtInWidgets[name as BuiltInWidget];
-  return hasOwn(widgetStandIns, name)
-    ? resolveWidget(widgetStandIns[name as BuiltInWidget] as string, widgets)
-    : undefined;
+  return hasOwn(builtInWidgets, name) ? builtInWidgets[name as BuiltInWidget] : undefined;
 }
 
 function hasOwn(object: object, key: string): boolean {

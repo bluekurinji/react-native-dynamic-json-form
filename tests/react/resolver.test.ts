@@ -6,6 +6,7 @@ import {
   cleanValues,
   createSchemaResolver,
   fromHookErrors,
+  pruneValues,
   toHookErrors,
 } from '../../src/react/resolver';
 
@@ -31,7 +32,8 @@ describe('createSchemaResolver', () => {
       undefined,
       options,
     );
-    expect(result).toEqual({ values: { from: 'YYC', passengers: 2, address: {} }, errors: {} });
+    // The optional address was left empty, so it is not submitted (see pruneValues).
+    expect(result).toEqual({ values: { from: 'YYC', passengers: 2 }, errors: {} });
   });
 
   it('nests errors and uses ui:errorMessages', async () => {
@@ -136,5 +138,56 @@ describe('cleanValues', () => {
     expect(cleanValues(input)).toEqual({ b: [1, { d: 2 }], e: {} });
     expect(input.a).toBeUndefined();
     expect('a' in input).toBe(true);
+  });
+});
+
+describe('pruneValues', () => {
+  const address: JSONSchema = {
+    type: 'object',
+    required: ['city'],
+    properties: { city: { type: 'string' }, geo: { type: 'object', properties: {} } },
+  };
+  const shape: JSONSchema = {
+    type: 'object',
+    $defs: { address },
+    required: ['home'],
+    additionalProperties: false,
+    patternProperties: { '^x-': { type: 'string' } },
+    properties: {
+      home: { $ref: '#/$defs/address' },
+      work: { $ref: '#/$defs/address' },
+      note: { type: 'string' },
+      loop: { $ref: '#/properties/loop' },
+      lost: { $ref: '#/$defs/missing' },
+    },
+  };
+
+  it('drops empty optional objects but keeps required ones, through $ref', () => {
+    expect(pruneValues({ home: {}, work: { geo: {} } }, shape)).toEqual({ home: {} });
+    expect(pruneValues({ home: { city: 'Banff', geo: {} } }, shape)).toEqual({
+      home: { city: 'Banff' },
+    });
+  });
+
+  it('drops keys that additionalProperties: false forbids, keeping patternProperties', () => {
+    expect(pruneValues({ note: 'hi', legacyId: 7, 'x-trace': 'a' }, shape)).toEqual({
+      note: 'hi',
+      'x-trace': 'a',
+    });
+  });
+
+  it('keeps extra keys when the schema allows them', () => {
+    expect(pruneValues({ legacyId: 7 }, { type: 'object' })).toEqual({ legacyId: 7 });
+  });
+
+  it('leaves values under circular or unresolved $refs as they are', () => {
+    expect(pruneValues({ loop: { a: 1 }, lost: { b: 2 } }, shape)).toEqual({
+      loop: { a: 1 },
+      lost: { b: 2 },
+    });
+  });
+
+  it('leaves non-object values alone', () => {
+    expect(pruneValues({ home: 'text', note: 'x' }, shape)).toEqual({ home: 'text', note: 'x' });
   });
 });

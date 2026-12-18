@@ -5,6 +5,10 @@ import type { JSONSchema } from './types';
 
 export type { ErrorObject } from 'ajv';
 
+type KeywordValidate = ((divisor: number, data: number) => boolean) & {
+  errors?: Partial<ErrorObject>[];
+};
+
 export interface ValidationResult {
   valid: boolean;
   errors: ErrorObject[];
@@ -24,11 +28,52 @@ export interface ValidatorOptions {
   cacheSize?: number;
 }
 
-/** An Ajv instance for draft 2020-12 with every error reported and ajv-formats added. */
+/**
+ * An Ajv instance for draft 2020-12 with every error reported, ajv-formats added, and a
+ * `multipleOf` that is exact for decimal numbers (see isMultipleOf).
+ */
 export function createAjv(options: Options = {}): Ajv2020 {
   const ajv = new Ajv2020({ allErrors: true, strict: false, ...options });
   addFormats(ajv);
+  // Ajv reads a function keyword's errors from the function itself.
+  const multipleOf: KeywordValidate = (divisor, data) => {
+    if (isMultipleOf(data, divisor)) return true;
+    multipleOf.errors = [
+      {
+        keyword: 'multipleOf',
+        message: `must be multiple of ${divisor}`,
+        params: { multipleOf: divisor },
+      },
+    ];
+    return false;
+  };
+  ajv.removeKeyword('multipleOf');
+  ajv.addKeyword({
+    keyword: 'multipleOf',
+    type: 'number',
+    schemaType: 'number',
+    errors: true,
+    validate: multipleOf,
+  });
   return ajv;
+}
+
+/**
+ * Whether `value` is a whole multiple of `divisor`, counting both as the decimals they are
+ * written as. Plain division gets this wrong for decimals: 19.99 / 0.01 is
+ * 1998.9999999999998, so Ajv's own check rejects a price of 19.99 with `multipleOf: 0.01`.
+ */
+export function isMultipleOf(value: number, divisor: number): boolean {
+  if (Number.isInteger(value / divisor)) return true;
+  const scale = 10 ** Math.max(decimalPlaces(value), decimalPlaces(divisor));
+  return Math.round(value * scale) % Math.round(divisor * scale) === 0;
+}
+
+/** Digits after the decimal point in a number's shortest form: 19.99 → 2, 1e-7 → 7. */
+function decimalPlaces(value: number): number {
+  const [mantissa, exponent] = String(value).toLowerCase().split('e') as [string, string?];
+  const fraction = mantissa.split('.')[1] ?? '';
+  return Math.max(0, fraction.length - Number(exponent ?? 0));
 }
 
 /**

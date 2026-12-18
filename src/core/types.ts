@@ -99,6 +99,12 @@ export interface Preferences {
   choiceInput?: 'radio' | 'select';
   /** Read by the theme, not by widget choice. */
   largeText?: boolean;
+  /**
+   * How the form is laid out: the whole form (`full`, the default), or one field at a time,
+   * swiping top to bottom (`steps-vertical`) or right to left (`steps-horizontal`).
+   * The app's `layout` prop wins over this.
+   */
+  layout?: 'full' | 'steps-vertical' | 'steps-horizontal';
 }
 
 export type FieldType = 'string' | 'number' | 'integer' | 'boolean' | 'array';
