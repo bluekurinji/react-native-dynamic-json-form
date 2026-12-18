@@ -2,6 +2,7 @@ import {
   CheckboxWidget,
   EmailWidget,
   IntegerWidget,
+  MultiselectWidget,
   NumberWidget,
   PasswordWidget,
   PhoneWidget,
@@ -28,6 +29,7 @@ describe('resolveWidget', () => {
     expect(resolveWidget('integer')).toBe(IntegerWidget);
     expect(resolveWidget('switch')).toBe(SwitchWidget);
     expect(resolveWidget('radio')).toBe(RadioWidget);
+    expect(resolveWidget('multiselect')).toBe(MultiselectWidget);
   });
 
   it.each(Object.entries(widgetStandIns))('uses a stand-in for %s', (name, standIn) => {
@@ -43,7 +45,6 @@ describe('resolveWidget', () => {
   });
 
   it('returns undefined when there is nothing', () => {
-    expect(resolveWidget('multiselect')).toBeUndefined();
     expect(resolveWidget('rating')).toBeUndefined();
     expect(resolveWidget('toString')).toBeUndefined();
   });

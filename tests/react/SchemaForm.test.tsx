@@ -3,7 +3,7 @@ import { createRef, type RefObject } from 'react';
 import { Text } from 'react-native';
 import type { JSONSchema, MappedErrors, UiSchema } from '../../src/core/types';
 import { SchemaForm, type SchemaFormRef } from '../../src/react/SchemaForm';
-import type { WidgetProps } from '../../src/widgets/types';
+import type { WidgetProps, Widgets } from '../../src/widgets/types';
 
 const schema: JSONSchema = {
   type: 'object',
@@ -219,22 +219,57 @@ describe('SchemaForm', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('No widget named "fancy"'));
   });
 
-  it('skips a field with no widget yet, with a warning, unless warnings are off', async () => {
+  // Every built-in now has a component, so only a `widgets` prop that maps a name to
+  // undefined (say, a spread of a partial object) leaves a field with nothing to render.
+  it('skips a field when no widget is left, with a warning, unless warnings are off', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const rated: JSONSchema = {
+      type: 'object',
+      properties: { stars: { type: 'integer' }, note: { type: 'string' } },
+    };
+    const ui: UiSchema = { stars: { 'ui:widget': 'rating' } };
+    const widgets = { integer: undefined } as unknown as Widgets;
+    const { rerender } = await render(
+      <SchemaForm schema={rated} uiSchema={ui} widgets={widgets} onSubmit={jest.fn()} />,
+    );
+    expect(screen.queryByTestId('stars-input')).toBeNull();
+    expect(screen.getByTestId('note-input')).toBeOnTheScreen();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Skipped field "stars"'));
+    warn.mockClear();
+    await rerender(
+      <SchemaForm
+        schema={rated}
+        uiSchema={ui}
+        widgets={widgets}
+        warn={false}
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('renders an array of choices as checkboxes and submits the chosen values', async () => {
+    const onSubmit = jest.fn();
     const tags: JSONSchema = {
       type: 'object',
       properties: {
-        tags: { type: 'array', items: { enum: ['a', 'b'] } },
-        note: { type: 'string' },
+        tags: { type: 'array', items: { enum: ['a', 'b', 'c'] }, uniqueItems: true, maxItems: 2 },
       },
     };
-    const { rerender } = await render(<SchemaForm schema={tags} onSubmit={jest.fn()} />);
-    expect(screen.queryByTestId('tags-input')).toBeNull();
-    expect(screen.getByTestId('note-input')).toBeOnTheScreen();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Skipped field "tags"'));
-    warn.mockClear();
-    await rerender(<SchemaForm schema={tags} warn={false} onSubmit={jest.fn()} />);
-    expect(warn).not.toHaveBeenCalled();
+    await render(<SchemaForm schema={tags} onSubmit={onSubmit} />);
+    for (const name of ['c', 'a', 'b']) {
+      await fireEvent.press(screen.getByRole('checkbox', { name }));
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('tags-error')).toBeOnTheScreen();
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'b' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({ tags: ['a', 'c'] });
+    });
   });
 
   it('reports unsupported parts through onUnsupported', async () => {

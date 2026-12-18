@@ -2,6 +2,7 @@ import type { BuiltInWidget } from '../core/types';
 import { CheckboxWidget } from './CheckboxWidget';
 import { EmailWidget } from './EmailWidget';
 import { IntegerWidget } from './IntegerWidget';
+import { MultiselectWidget } from './MultiselectWidget';
 import { NumberWidget } from './NumberWidget';
 import { PasswordWidget } from './PasswordWidget';
 import { PhoneWidget } from './PhoneWidget';
@@ -16,6 +17,7 @@ export {
   CheckboxWidget,
   EmailWidget,
   IntegerWidget,
+  MultiselectWidget,
   NumberWidget,
   PasswordWidget,
   PhoneWidget,
@@ -41,13 +43,13 @@ export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetCompon
   integer: IntegerWidget,
   checkbox: CheckboxWidget,
   select: SelectWidget,
+  multiselect: MultiselectWidget,
   radio: RadioWidget,
   switch: SwitchWidget,
 };
 
 /**
  * Built-in names without their own component yet, and the widget that stands in.
- * `multiselect` has no stand-in: those fields are not rendered until it exists.
  */
 export const widgetStandIns: Readonly<Partial<Record<BuiltInWidget, BuiltInWidget>>> = {
   date: 'text',

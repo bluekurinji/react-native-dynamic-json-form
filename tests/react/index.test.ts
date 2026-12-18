@@ -7,6 +7,7 @@ describe('public API', () => {
         'CheckboxWidget',
         'EmailWidget',
         'IntegerWidget',
+        'MultiselectWidget',
         'PasswordWidget',
         'PhoneWidget',
         'TextareaWidget',
