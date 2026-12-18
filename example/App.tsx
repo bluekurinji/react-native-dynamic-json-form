@@ -1,8 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   SchemaForm,
+  type FormLayout,
   type JSONSchema,
   type Preferences,
   type SchemaFormRef,
@@ -115,6 +116,8 @@ export default function App() {
     );
   }, []);
   const [screen, setScreen] = useState<Screen | null>(null);
+  // Step layouts fill the screen and swipe, so their screen does not scroll.
+  const [layout, setLayout] = useState<FormLayout>('full');
   const testForm = testForms.find((form) => form.key === screen);
   return (
     <View style={styles.app}>
@@ -153,16 +156,13 @@ export default function App() {
             accessibilityLabel="Back"
             onPress={() => {
               setScreen(null);
+              setLayout('full');
             }}
             style={styles.back}
           >
             <Text style={styles.backText}>‹ Back</Text>
           </Pressable>
-          <ScrollView
-            testID="screen"
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-          >
+          <ScreenBody steps={layout !== 'full'}>
             {testForm ? <FormScreen key={testForm.key} form={testForm} /> : null}
             {screen === 'widgets' ? (
               <FormDemo
@@ -171,6 +171,8 @@ export default function App() {
                 uiSchema={widgetsUi}
                 submitLabel="Save"
                 showOptions
+                layout={layout}
+                onLayoutChange={setLayout}
               />
             ) : null}
             {screen === 'flight' ? (
@@ -179,15 +181,42 @@ export default function App() {
                 schema={flightSchema}
                 uiSchema={flightUi}
                 submitLabel="Search"
+                layout={layout}
+                onLayoutChange={setLayout}
               />
             ) : null}
             {screen === 'hermes' ? <EngineCheck /> : null}
-          </ScrollView>
+          </ScreenBody>
         </>
       )}
     </View>
   );
 }
+
+function ScreenBody({ steps, children }: { steps: boolean; children: ReactNode }) {
+  if (steps) {
+    return (
+      <View testID="screen" style={[styles.content, styles.fill]}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <ScrollView
+      testID="screen"
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+const layouts: readonly [FormLayout, string][] = [
+  ['full', 'Full form'],
+  ['steps-vertical', 'One at a time ↕'],
+  ['steps-horizontal', 'One at a time ↔'],
+];
 
 function MenuItem({ id, label, onPress }: { id: string; label: string; onPress: () => void }) {
   return (
@@ -217,11 +246,15 @@ function FormDemo({
   uiSchema,
   submitLabel,
   showOptions = false,
+  layout,
+  onLayoutChange,
 }: {
   schema: JSONSchema;
   uiSchema: UiSchema;
   submitLabel: string;
   showOptions?: boolean;
+  layout: FormLayout;
+  onLayoutChange: (layout: FormLayout) => void;
 }) {
   const ref = useRef<SchemaFormRef>(null);
   const [result, setResult] = useState('');
@@ -232,11 +265,30 @@ function FormDemo({
       ...(on.typedDates ? { dateInput: 'typed' as const } : {}),
       ...(on.switches ? { booleanInput: 'switch' as const } : {}),
       ...(on.selects ? { choiceInput: 'select' as const } : {}),
+      layout,
     }),
-    [on],
+    [on, layout],
   );
+  const steps = layout !== 'full';
   return (
-    <View>
+    <View style={steps ? styles.fill : null}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Layout" style={styles.options}>
+        {layouts.map(([key, label]) => (
+          <Pressable
+            key={key}
+            testID={`layout-${key}`}
+            accessibilityRole="radio"
+            accessibilityLabel={label}
+            accessibilityState={{ checked: layout === key }}
+            onPress={() => {
+              onLayoutChange(key);
+            }}
+            style={[styles.option, layout === key ? styles.optionOn : null]}
+          >
+            <Text style={layout === key ? styles.optionTextOn : styles.optionText}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
       {showOptions ? (
         <View style={styles.options}>
           {options.map(([key, label]) => (
@@ -262,7 +314,7 @@ function FormDemo({
         uiSchema={uiSchema}
         preferences={preferences}
         colorScheme={on.dark ? 'dark' : 'light'}
-        style={{ padding: 8, borderRadius: 8 }}
+        style={[{ padding: 8, borderRadius: 8 }, steps ? styles.fill : null]}
         submitLabel={submitLabel}
         onSubmit={(data) => {
           setResult(`Submitted:\n${JSON.stringify(data, null, 2)}`);
@@ -308,6 +360,7 @@ function EngineCheck() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   app: { flex: 1, backgroundColor: '#ffffff', paddingTop: Platform.OS === 'web' ? 0 : 48 },
   section: { fontSize: 14, color: '#5f6368', marginTop: 16, marginBottom: 4 },
   menuItem: { paddingVertical: 14, borderBottomWidth: 1, borderColor: '#eeeeee' },

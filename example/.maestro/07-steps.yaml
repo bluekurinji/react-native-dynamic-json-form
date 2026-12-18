@@ -1,0 +1,44 @@
+appId: host.exp.exponent
+name: 7. One field at a time (flight search)
+tags: [layouts]
+---
+- tapOn: { id: open-flight }
+- tapOn: { id: layout-steps-horizontal }
+- assertVisible: { id: steps-progress, text: '1 of 4' }
+
+# Moving on is blocked until the field is valid; a swipe gets the same answer as Next.
+- tapOn: { id: steps-next }
+- assertVisible: { id: from-error }
+- swipe: { direction: LEFT }
+- assertVisible: { id: steps-progress, text: '1 of 4' }
+- runFlow: { file: subflows/type.yaml, env: { FIELD: from, TEXT: YYC } }
+- hideKeyboard
+- swipe: { direction: LEFT }
+- assertVisible: { id: steps-progress, text: '2 of 4' }
+
+# Going back always works.
+- swipe: { direction: RIGHT }
+- assertVisible: { id: steps-progress, text: '1 of 4' }
+- tapOn: { id: steps-next }
+
+- runFlow:
+    { file: subflows/date.yaml, env: { FIELD: date, YEAR: '2026', MONTH: January, DAY: '15' } }
+- tapOn: { id: steps-next }
+- assertVisible: { id: steps-progress, text: '3 of 4' }
+- tapOn: { id: steps-next }
+- runFlow: { file: subflows/radio.yaml, env: { FIELD: cabin, LABEL: Business } }
+- tapOn: { id: steps-next }
+
+# The summary: each answer can be edited, then Search submits.
+- assertVisible: { id: steps-summary }
+- assertVisible: { text: 'Business', childOf: { id: summary-cabin } }
+- tapOn: { id: submit }
+- assertVisible: { id: result, text: 'Submitted:.*' }
+
+# Top-to-bottom swiping in the vertical layout.
+- tapOn: { id: layout-steps-vertical }
+- assertVisible: { id: steps-progress, text: '1 of 4' }
+- swipe: { direction: UP }
+- assertVisible: { id: steps-progress, text: '2 of 4' }
+- swipe: { direction: DOWN }
+- assertVisible: { id: steps-progress, text: '1 of 4' }

@@ -13,6 +13,7 @@ home screen by `testID`.
 | `04-choices.yaml`  | Preferences      | default outside the enum, number and `0` values, empty-string option                                                                         |
 | `05-survey.yaml`   | Survey           | unsupported parts skipped and listed, extra prefilled key with `additionalProperties: false`                                                 |
 | `06-profile.yaml`  | Edit profile     | server data as strings (`"42"`, `"true"`, `""`), read-only and disabled fields, invalid date, reset                                          |
+| `07-steps.yaml`    | Flight search    | one field at a time: Next and swipe blocked until valid, swipe back, summary, submit; then vertical swipes                                   |
 
 ## Run
 

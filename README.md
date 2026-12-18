@@ -62,6 +62,7 @@ export function BookingForm() {
 | `preferences`                           | The user's preferred controls and large text (see below).      |
 | `theme`                                 | Colours, spacing, font sizes, radius; `light`/`dark` per mode. |
 | `colorScheme`                           | Force `'light'` or `'dark'`; by default follows the device.    |
+| `layout`                                | Force a layout (see Layouts); by default the user's choice.    |
 | `submitLabel`, `hideSubmit`, `disabled` | Control the built-in submit button.                            |
 | `validator`, `translateError`           | Bring your own Ajv validator or error messages.                |
 
@@ -109,6 +110,41 @@ Notes:
 | `booleanInput` | `'checkbox'` \| `'switch'` | Checkbox or switch for yes/no fields.             |
 | `choiceInput`  | `'radio'` \| `'select'`    | Radio buttons or a list, whatever the count.      |
 | `largeText`    | `boolean`                  | Every font size × 1.3, on top of the system size. |
+| `layout`       | see Layouts below          | The whole form, or one field at a time.           |
+
+### Layouts
+
+The user chooses how the form is laid out with `preferences.layout`; the app can force one
+with the `layout` prop, which wins. The default is `'full'`.
+
+| Layout               | What the user sees                                                         |
+| -------------------- | -------------------------------------------------------------------------- |
+| `'full'`             | The whole form, scrolling normally.                                        |
+| `'steps-vertical'`   | One field at a time; swipe up for the next one and down to go back.        |
+| `'steps-horizontal'` | One field at a time; swipe right to left for the next, left to right back. |
+
+In both step layouts:
+
+- Progress shows as "3 of 7", with a bar.
+- Next / Back buttons do the same as swiping; on web, the arrow keys do too (left/right, or
+  up/down and Page Up/Page Down), except while typing in a field.
+- Moving on checks the field first and stays put, showing the error, until it is valid.
+  Going back always works.
+- The last step is a summary of the answers. Tapping one goes back to that field; Submit
+  sends the form. A blocked `ref.submit()` goes to the first field with an error.
+- Each step change moves focus to the new step and is announced to screen readers.
+- Pages slide in, except when the system asks for reduced motion. A field taller than the
+  screen scrolls inside its page.
+
+A step layout fills its parent, so give the form a parent with a height (for example
+`flex: 1`), not a `ScrollView`: a scrolling parent would take vertical swipes. Swiping
+uses React Native's own `PanResponder` and `Animated`, so there is nothing extra to install.
+
+```tsx
+<View style={{ flex: 1 }}>
+  <SchemaForm schema={schema} preferences={{ layout: 'steps-horizontal' }} onSubmit={save} />
+</View>
+```
 
 ### Theming and dark mode
 

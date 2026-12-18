@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format follows
   prop takes `light` / `dark` overrides. `darkTheme` and `resolveTheme` are exported.
 - The `largeText` preference makes every font size 1.3 times larger.
 - Plain-English messages for `formatMinimum`, `formatMaximum` and their exclusive forms.
+- Layouts: `preferences.layout` (and a `layout` prop that wins over it) chooses the whole form
+  or one field at a time, swiping top to bottom (`steps-vertical`) or right to left
+  (`steps-horizontal`). Step layouts show "3 of 7" progress, have Next / Back buttons and
+  arrow keys on web, check each field before moving on, end with a summary and Submit, and
+  announce each step to screen readers. Built on React Native's `PanResponder` and `Animated`;
+  no new dependencies.
+- Core: `resolveLayout`, `isFormLayout`, `FORM_LAYOUTS` and the `FormLayout` type.
 
 ### Changed
 
