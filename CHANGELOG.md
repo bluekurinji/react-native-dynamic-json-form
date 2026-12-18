@@ -25,6 +25,9 @@ Found by the six example forms in `example/forms` (see `TEST_REPORT.md`).
 - Email fields drop spaces at either end, such as the one Android keyboards add after a
   suggestion.
 - An empty-string choice is labelled `(empty)` instead of a blank, unlabelled row.
+- The select list's backdrop no longer wraps the options. On web it rendered as a `<button>`
+  containing the option rows and Clear (invalid HTML, and a screen reader could read the whole
+  list as one "Close" button). It now sits behind the list and is a touch and mouse target only.
 
 ## [0.1.0] - 2026-12-16
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SelectWidget } from '../../src/widgets/SelectWidget';
 import { widgetProps } from './helpers';
 
@@ -53,7 +53,9 @@ describe('SelectWidget', () => {
     const props = selectProps();
     const first = await render(<SelectWidget {...props} />);
     await fireEvent.press(screen.getByTestId('field-input'));
-    await fireEvent.press(screen.getByTestId('field-backdrop'));
+    // Hidden from screen readers: the sheet is accessibilityViewIsModal, and they close it
+    // with Back / Escape or by choosing. It is a touch and mouse target only.
+    await fireEvent.press(screen.getByTestId('field-backdrop', { includeHiddenElements: true }));
     expect(screen.queryByTestId('field-options')).toBeNull();
     await first.unmount();
     expect(screen.queryByTestId('field-options')).toBeNull();
@@ -65,6 +67,31 @@ describe('SelectWidget', () => {
     expect(screen.queryByTestId('field-options')).toBeNull();
     expect(props.onBlur).toHaveBeenCalledTimes(2);
     expect(props.onChange).not.toHaveBeenCalled();
+  });
+
+  // React Native Web renders accessibilityRole="button" as an HTML <button>, so a backdrop
+  // button around the sheet nested the option rows and Clear inside it: invalid HTML, and on
+  // web a screen reader could read the whole list as one "Close" button.
+  it('keeps the options and Clear out of the backdrop button', async () => {
+    await render(<SelectWidget {...selectProps({ value: 'economy' })} />);
+    await fireEvent.press(screen.getByTestId('field-input'));
+    const hidden = { includeHiddenElements: true };
+    const backdrop = screen.getByTestId('field-backdrop', hidden);
+    expect(within(backdrop).queryByTestId('field-options', hidden)).toBeNull();
+    expect(within(backdrop).queryByTestId('field-clear', hidden)).toBeNull();
+    expect(within(backdrop).queryAllByRole('radio', hidden)).toHaveLength(0);
+    // The sheet itself stays reachable by screen readers.
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Clear Field' })).toBeOnTheScreen();
+  });
+
+  it('stays open when the sheet itself is pressed', async () => {
+    const props = selectProps();
+    await render(<SelectWidget {...props} />);
+    await fireEvent.press(screen.getByTestId('field-input'));
+    await fireEvent.press(within(screen.getByTestId('field-options')).getByText('Field'));
+    expect(screen.getByTestId('field-options')).toBeOnTheScreen();
+    expect(props.onBlur).not.toHaveBeenCalled();
   });
 
   it('can clear an optional field, but not a required one', async () => {
