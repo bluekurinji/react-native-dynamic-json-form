@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /**
  * All choices shown at once, one selectable (a radio group). Each press validates straight
@@ -54,7 +55,7 @@ export function RadioWidget(props: WidgetProps) {
         {options.map((option, index) => {
           const checked = index === selectedIndex;
           return (
-            <Pressable
+            <ChoicePressable
               key={`${index}-${String(option.value)}`}
               ref={index === Math.max(selectedIndex, 0) ? inputRef : undefined}
               testID={`${name}-option-${index}`}
@@ -102,7 +103,7 @@ export function RadioWidget(props: WidgetProps) {
               >
                 {option.label}
               </Text>
-            </Pressable>
+            </ChoicePressable>
           );
         })}
         {!required && selectedIndex >= 0 && !inactive ? (

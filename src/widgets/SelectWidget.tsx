@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import type { OptionValue } from '../core/types';
 import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /**
  * A button that opens a list of choices. Plain React Native (a Modal), so it works the same
@@ -120,7 +121,7 @@ export function SelectWidget(props: WidgetProps) {
               {options.map((option, index) => {
                 const isSelected = option === selected;
                 return (
-                  <Pressable
+                  <ChoicePressable
                     key={`${index}-${String(option.value)}`}
                     testID={`${name}-option-${index}`}
                     accessibilityRole="radio"
@@ -145,7 +146,7 @@ export function SelectWidget(props: WidgetProps) {
                     >
                       {option.label}
                     </Text>
-                  </Pressable>
+                  </ChoicePressable>
                 );
               })}
               {!required && selected ? (

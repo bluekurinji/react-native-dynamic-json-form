@@ -12,6 +12,7 @@ import {
 import type { Theme } from '../theme/theme';
 import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
@@ -217,7 +218,7 @@ function Grid(props: {
           const isCurrent = v === current;
           const text = String(v).padStart(2, '0');
           return (
-            <Pressable
+            <ChoicePressable
               key={v}
               testID={`${name}-${v}`}
               accessibilityRole="radio"
@@ -243,7 +244,7 @@ function Grid(props: {
               >
                 {text}
               </Text>
-            </Pressable>
+            </ChoicePressable>
           );
         })}
       </View>

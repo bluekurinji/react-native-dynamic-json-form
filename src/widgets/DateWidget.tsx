@@ -19,6 +19,7 @@ import {
 import type { Theme } from '../theme/theme';
 import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /** Years shown at a time when choosing a year. */
 const YEARS_PER_PAGE = 12;
@@ -229,7 +230,7 @@ function Calendar({
             const current = year === month.year;
             const allowed = yearAllowed(year);
             return (
-              <Pressable
+              <ChoicePressable
                 key={year}
                 testID={`${name}-year-${year}`}
                 accessibilityRole="radio"
@@ -260,7 +261,7 @@ function Calendar({
                 >
                   {year}
                 </Text>
-              </Pressable>
+              </ChoicePressable>
             );
           })}
         </View>
@@ -338,7 +339,7 @@ function Calendar({
               const isToday = compareDates(date, now) === 0;
               const allowed = inBounds(date, bounds);
               return (
-                <Pressable
+                <ChoicePressable
                   key={i}
                   testID={`${name}-day-${day}`}
                   accessibilityRole="radio"
@@ -371,7 +372,7 @@ function Calendar({
                   >
                     {day}
                   </Text>
-                </Pressable>
+                </ChoicePressable>
               );
             })}
           </View>

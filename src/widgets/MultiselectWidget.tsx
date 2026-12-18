@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { OptionValue } from '../core/types';
 import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
+import { ChoicePressable } from './ChoicePressable';
 
 /**
  * Several choices from a list (an array of enum values), as a list of checkboxes. The value
@@ -53,7 +54,7 @@ export function MultiselectWidget(props: WidgetProps) {
         {options.map((option, index) => {
           const checked = isChosen(option.value);
           return (
-            <Pressable
+            <ChoicePressable
               key={`${index}-${String(option.value)}`}
               ref={index === 0 ? inputRef : undefined}
               testID={`${name}-option-${index}`}
@@ -105,7 +106,7 @@ export function MultiselectWidget(props: WidgetProps) {
               >
                 {option.label}
               </Text>
-            </Pressable>
+            </ChoicePressable>
           );
         })}
       </View>
