@@ -38,18 +38,8 @@ export interface Drag {
 /** A page change needs a drag over this share of the page, or a flick at this speed. */
 export const SWIPE_DISTANCE = 0.2;
 export const SWIPE_VELOCITY = 0.5;
-/** Movement (points) before a drag counts as a swipe rather than a tap. */
+/** Movement (points) before a drag counts as a swipe or a scroll rather than a tap. */
 export const SWIPE_START = 10;
-
-/**
- * Whether a drag along the pager's axis should take the gesture: it has moved far enough,
- * and more along the axis than across it (so a sideways drag in a vertical pager does not).
- */
-export function claimsDrag(drag: Pick<Drag, 'dx' | 'dy'>, orientation: StepOrientation): boolean {
-  const along = Math.abs(orientation === 'vertical' ? drag.dy : drag.dx);
-  const across = Math.abs(orientation === 'vertical' ? drag.dx : drag.dy);
-  return along > SWIPE_START && along > across;
-}
 
 /**
  * What a finished drag means. Swiping up (vertical) or left (horizontal) moves to the next
@@ -84,4 +74,37 @@ export function dragOffset(distance: number, canGoBack: boolean, canGoNext: bool
 /** "3 of 7". */
 export function progressLabel(index: number, total: number): string {
   return `${index + 1} of ${total}`;
+}
+
+/** How far a page taller than the pager can scroll (0 when it fits). */
+export function scrollLimit(contentSize: number, viewportSize: number): number {
+  return Math.max(0, contentSize - viewportSize);
+}
+
+export function clampScroll(position: number, limit: number): number {
+  return Math.min(Math.max(position, 0), limit);
+}
+
+/**
+ * What a drag does once it moves far enough: scroll a page taller than the pager, change the
+ * page, or nothing (left to others). A drag across the pager's axis scrolls a tall page in the
+ * horizontal layout. Along the axis of the vertical layout, it scrolls until the page's end,
+ * and only a drag that starts at that end changes the page, as in short-video feeds.
+ */
+export function dragMode(
+  drag: Pick<Drag, 'dx' | 'dy'>,
+  orientation: StepOrientation,
+  scroll: number,
+  limit: number,
+): 'page' | 'scroll' | undefined {
+  const vertical = Math.abs(drag.dy) > Math.abs(drag.dx);
+  const along = Math.abs(vertical ? drag.dy : drag.dx);
+  if (along <= SWIPE_START) return undefined;
+  if (orientation === 'horizontal') {
+    if (!vertical) return 'page';
+    return limit > 0 ? 'scroll' : undefined;
+  }
+  if (!vertical) return undefined;
+  const canScroll = drag.dy < 0 ? scroll < limit : scroll > 0;
+  return canScroll ? 'scroll' : 'page';
 }

@@ -68,9 +68,14 @@ function touch(prev: [number, number, number], cur: [number, number, number], ac
 }
 
 /** Drags through the points ([dx, dy, ms] from the start), then lets go. */
-async function drag(...points: [number, number, number][]) {
-  let last: [number, number, number] = [0, 0, 1];
-  await call('steps-pager', 'onResponderGrant', touch(last, last));
+async function drag(first: [number, number, number], ...points: [number, number, number][]) {
+  // As the responder system does: the first move goes through the capture phase, then the
+  // pager is asked whether it wants the touch. Only if it does is it granted the rest.
+  const start: [number, number, number] = [0, 0, 1];
+  await call('steps-pager', 'onMoveShouldSetResponderCapture', touch(start, first));
+  if (!(await call('steps-pager', 'onMoveShouldSetResponder', touch(start, first)))) return;
+  await call('steps-pager', 'onResponderGrant', touch(first, first));
+  let last = first;
   for (const point of points) {
     await call('steps-pager', 'onResponderMove', touch(last, point));
     last = point;
@@ -144,7 +149,7 @@ describe('swiping between steps', () => {
 
   it('follows a quick flick even when it is short', async () => {
     await renderPager('steps-horizontal', { from: 'YYC' });
-    await drag([-10, 0, 11], [-40, 0, 31]);
+    await drag([-12, 0, 11], [-40, 0, 31]);
     await waitFor(() => {
       expect(progress()).toHaveTextContent('2 of 2');
     });
@@ -212,12 +217,114 @@ describe('swiping between steps', () => {
     expect(page()).toHaveStyle({ transform: [{ translateX: 0 }] });
   });
 
-  it('lets a page taller than the screen scroll instead of swiping', async () => {
-    await renderPager('steps-vertical', { from: 'YYC' });
-    expect(screen.queryByTestId('steps-scroll')).toBeNull();
+  it('still swipes to the next field when the field is taller than the page', async () => {
+    await renderPager('steps-horizontal', { from: 'YYC' });
     await call('steps-content', 'onLayout', layoutEvent(400, 900));
-    expect(screen.getByTestId('steps-scroll')).toBeOnTheScreen();
-    expect(screen.getByTestId('steps-pager').props).not.toHaveProperty('onResponderMove');
+    await slow(-150, 0);
+    await waitFor(() => {
+      expect(progress()).toHaveTextContent('2 of 2');
+    });
+  });
+
+  it('has no scroll view, so no scroll bars, on a tall page', async () => {
+    await renderPager('steps-vertical', { from: 'YYC' });
+    await call('steps-content', 'onLayout', layoutEvent(400, 900));
+    expect(screen.queryByTestId('steps-scroll')).toBeNull();
+    // No native scroll view anywhere in the rendered tree.
+    expect(JSON.stringify(screen.toJSON())).not.toContain('RCTScrollView');
+  });
+});
+
+describe('a field taller than the page', () => {
+  const scrolled = () => screen.getByTestId('steps-scroller');
+  const at = (y: number) => ({ transform: [{ translateY: -y }] });
+  async function tall(layout: 'steps-horizontal' | 'steps-vertical') {
+    await renderPager(layout, { from: 'YYC' });
+    // 300 points more than the 600-point pager.
+    await call('steps-content', 'onLayout', layoutEvent(400, 900));
+  }
+
+  it('vertical layout: scrolls to the end first, then the next swipe moves on', async () => {
+    await tall('steps-vertical');
+    await slow(0, -200);
     expect(progress()).toHaveTextContent('1 of 2');
+    expect(scrolled()).toHaveStyle(at(200));
+    await slow(0, -200);
+    expect(progress()).toHaveTextContent('1 of 2');
+    expect(scrolled()).toHaveStyle(at(300));
+    await slow(0, -200);
+    await waitFor(() => {
+      expect(progress()).toHaveTextContent('2 of 2');
+    });
+  });
+
+  it('vertical layout: scrolls back to the top before a swipe down goes back', async () => {
+    await tall('steps-vertical');
+    await slow(0, -150);
+    await slow(0, 200);
+    expect(scrolled()).toHaveStyle(at(0));
+    expect(progress()).toHaveTextContent('1 of 2');
+  });
+
+  it('horizontal layout: up and down scroll, left and right change page', async () => {
+    await tall('steps-horizontal');
+    await slow(0, -120);
+    expect(scrolled()).toHaveStyle(at(120));
+    expect(progress()).toHaveTextContent('1 of 2');
+    await slow(-150, 0);
+    await waitFor(() => {
+      expect(progress()).toHaveTextContent('2 of 2');
+    });
+    // A new page starts at its top.
+    expect(scrolled()).toHaveStyle(at(0));
+  });
+
+  it('keeps scrolling after a fling, and stops at the end', async () => {
+    await tall('steps-horizontal');
+    // Animated's clock is Date.now(), and Jest runs animation frames back to back: two frames
+    // in the same millisecond look like a stop. Make each reading one 16 ms frame later.
+    let now = Date.now();
+    jest.spyOn(Date, 'now').mockImplementation(() => (now += 16));
+    await drag([0, -20, 11], [0, -60, 31]);
+    await waitFor(() => {
+      expect(scrolled()).toHaveStyle(at(300));
+    });
+    jest.mocked(Date.now).mockRestore();
+    expect(progress()).toHaveTextContent('1 of 2');
+  });
+
+  it('scrolls with the mouse wheel on web, within the page', async () => {
+    await tall('steps-vertical');
+    const preventDefault = jest.fn();
+    await call('steps-pager', 'onWheel', { deltaY: 100, preventDefault });
+    expect(scrolled()).toHaveStyle(at(100));
+    expect(preventDefault).toHaveBeenCalled();
+    await call('steps-pager', 'onWheel', { deltaY: 1000 });
+    expect(scrolled()).toHaveStyle(at(300));
+    await call('steps-pager', 'onWheel', { deltaY: 0 });
+    expect(scrolled()).toHaveStyle(at(300));
+  });
+
+  it('leaves the wheel to the browser when the page fits', async () => {
+    await renderPager('steps-vertical');
+    const preventDefault = jest.fn();
+    await call('steps-pager', 'onWheel', { deltaY: 100, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('stays in view when the page gets shorter, for example when the keyboard opens', async () => {
+    await tall('steps-vertical');
+    await slow(0, -200);
+    await call('steps-content', 'onLayout', layoutEvent(400, 700));
+    expect(scrolled()).toHaveStyle(at(100));
+  });
+
+  it('with a screen reader on, scrolls natively with no bars, and leaves swipes alone', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValueOnce(true);
+    await renderPager('steps-vertical', { from: 'YYC' });
+    const scroll = screen.getByTestId('steps-scroll');
+    expect(scroll).toHaveProp('showsVerticalScrollIndicator', false);
+    expect(scroll).toHaveProp('showsHorizontalScrollIndicator', false);
+    expect(screen.getByTestId('steps-pager').props).not.toHaveProperty('onResponderMove');
   });
 });

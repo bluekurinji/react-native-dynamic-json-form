@@ -9,7 +9,14 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { claimsDrag, dragOffset, swipeIntent, type StepOrientation } from '../core/layout';
+import {
+  clampScroll,
+  dragMode,
+  dragOffset,
+  scrollLimit,
+  swipeIntent,
+  type StepOrientation,
+} from '../core/layout';
 
 export interface StepPagerProps {
   index: number;
@@ -24,6 +31,8 @@ export interface StepPagerProps {
 }
 
 const SLIDE_MS = 220;
+/** How quickly a flung page slows down (close to ScrollView's normal deceleration). */
+const DECELERATION = 0.998;
 
 /**
  * Shows the current step and moves between steps with a swipe, using React Native's own
@@ -31,50 +40,122 @@ const SLIDE_MS = 220;
  * Swipe up or left to move on and down or right to go back; the page follows the finger,
  * held back where it cannot go. A new page slides in from the direction of travel, also after
  * a button or key, except when the system asks for reduced motion.
+ *
+ * A page taller than the pager has no scroll view (and so no scroll bars): the same drag
+ * scrolls it, with momentum, and on web the mouse wheel does too. In the vertical layout a
+ * drag scrolls to the page's end, and the next drag from there changes the page. With a screen
+ * reader on, the page is a native scroll view instead (bars hidden), which the screen reader
+ * can move to show what it focuses; its users change steps with Next and Back.
  */
 export function StepPager(props: StepPagerProps) {
   const { index, orientation, children } = props;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [contentHeight, setContentHeight] = useState(0);
-  const reduceMotion = useReduceMotion();
+  const reduceMotion = useAccessibilitySetting('reduceMotionChanged');
+  const screenReader = useAccessibilitySetting('screenReaderChanged');
   const offset = useRef(new Animated.Value(0)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const scroll = useRef({ position: 0, start: 0 });
+  const mode = useRef<'page' | 'scroll' | undefined>(undefined);
+  // The distance moved before the pager took the touch; the grant starts again from 0.
+  const claimed = useRef({ dx: 0, dy: 0 });
   const pageSize = orientation === 'vertical' ? size.height : size.width;
+  const limit = screenReader ? 0 : scrollLimit(contentHeight, size.height);
   const useNativeDriver = Platform.OS !== 'web';
 
-  // Handlers read the latest props through a ref; the responder is created once.
-  const latest = useRef({ ...props, pageSize, reduceMotion });
-  latest.current = { ...props, pageSize, reduceMotion };
+  // Handlers read the latest values through a ref; the responder is created once.
+  const latest = useRef({ ...props, pageSize, limit });
+  latest.current = { ...props, pageSize, limit };
 
-  const settle = () => {
-    Animated.spring(offset, { toValue: 0, useNativeDriver, bounciness: 0 }).start();
-  };
+  const responder = useMemo(() => {
+    const withClaimed = <T extends { dx: number; dy: number }>(drag: T): T => ({
+      ...drag,
+      dx: drag.dx + claimed.current.dx,
+      dy: drag.dy + claimed.current.dy,
+    });
+    const settle = () => {
+      claimed.current = { dx: 0, dy: 0 };
+      Animated.spring(offset, { toValue: 0, useNativeDriver, bounciness: 0 }).start();
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, drag) => {
+        const current = latest.current;
+        mode.current = dragMode(drag, current.orientation, scroll.current.position, current.limit);
+        claimed.current = mode.current ? { dx: drag.dx, dy: drag.dy } : { dx: 0, dy: 0 };
+        return mode.current !== undefined;
+      },
+      onPanResponderGrant: () => {
+        scrollY.stopAnimation();
+        scroll.current.start = scroll.current.position;
+      },
+      onPanResponderMove: (_, move) => {
+        const { orientation: axis, canGoBack, canGoNext, limit: max } = latest.current;
+        const drag = withClaimed(move);
+        if (mode.current === 'scroll') {
+          scroll.current.position = clampScroll(scroll.current.start - drag.dy, max);
+          scrollY.setValue(scroll.current.position);
+          return;
+        }
+        const distance = axis === 'vertical' ? drag.dy : drag.dx;
+        offset.setValue(dragOffset(distance, canGoBack, canGoNext));
+      },
+      onPanResponderRelease: (_, move) => {
+        const current = latest.current;
+        const drag = withClaimed(move);
+        claimed.current = { dx: 0, dy: 0 };
+        if (mode.current === 'scroll') {
+          // Keep going after a fling; the listener below stops it at the ends.
+          Animated.decay(scrollY, {
+            velocity: -drag.vy,
+            deceleration: DECELERATION,
+            useNativeDriver: false,
+          }).start();
+          return;
+        }
+        const intent = swipeIntent(drag, current.orientation, current.pageSize);
+        if (intent === 'next' && current.canGoNext) {
+          void current.onNext().then((moved) => {
+            if (!moved) settle();
+          });
+        } else if (!(intent === 'back' && current.canGoBack && current.onBack())) {
+          settle();
+        }
+      },
+      onPanResponderTerminate: settle,
+      onPanResponderTerminationRequest: () => true,
+    });
+    // offset, scrollY and useNativeDriver are fixed for the component's life.
+  }, []);
 
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, drag) => claimsDrag(drag, latest.current.orientation),
-        onPanResponderMove: (_, drag) => {
-          const { orientation: axis, canGoBack, canGoNext } = latest.current;
-          const distance = axis === 'vertical' ? drag.dy : drag.dx;
-          offset.setValue(dragOffset(distance, canGoBack, canGoNext));
-        },
-        onPanResponderRelease: (_, drag) => {
-          const current = latest.current;
-          const intent = swipeIntent(drag, current.orientation, current.pageSize);
-          if (intent === 'next' && current.canGoNext) {
-            void current.onNext().then((moved) => {
-              if (!moved) settle();
-            });
-          } else if (!(intent === 'back' && current.canGoBack && current.onBack())) {
-            settle();
-          }
-        },
-        onPanResponderTerminate: settle,
-        onPanResponderTerminationRequest: () => true,
-      }),
-    // offset and settle are stable for the component's life.
-    [],
-  );
+  // Momentum moves scrollY on its own; keep it inside the page and remember where it is.
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => {
+      const clamped = clampScroll(value, latest.current.limit);
+      scroll.current.position = clamped;
+      if (clamped !== value) {
+        scrollY.stopAnimation();
+        scrollY.setValue(clamped);
+      }
+    });
+    return () => {
+      scrollY.removeListener(id);
+    };
+  }, [scrollY]);
+
+  // A new page starts at its top.
+  useEffect(() => {
+    scrollY.stopAnimation();
+    scroll.current.position = 0;
+    scrollY.setValue(0);
+  }, [index, scrollY]);
+
+  // A page that got shorter, or a pager that got taller, keeps the page in view.
+  useEffect(() => {
+    if (scroll.current.position > limit) {
+      scroll.current.position = limit;
+      scrollY.setValue(limit);
+    }
+  }, [limit, scrollY]);
 
   // Slide the new page in from where the user was heading.
   const previous = useRef(index);
@@ -95,9 +176,14 @@ export function StepPager(props: StepPagerProps) {
     setSize({ width, height });
   };
 
-  // A page taller than the pager scrolls inside itself; swiping then leaves it to scroll.
-  const tall = size.height > 0 && contentHeight > size.height;
-  const translate = orientation === 'vertical' ? { translateY: offset } : { translateX: offset };
+  const onWheel = (event: { deltaY?: number; preventDefault?: () => void }) => {
+    if (limit === 0 || !event.deltaY) return;
+    event.preventDefault?.();
+    scrollY.stopAnimation();
+    scroll.current.position = clampScroll(scroll.current.position + event.deltaY, limit);
+    scrollY.setValue(scroll.current.position);
+  };
+
   // The key gives each step fresh widget state. It sits here, not on the Animated.View,
   // which must stay mounted: a remount would leave a running animation on the old node.
   const content = (
@@ -112,41 +198,62 @@ export function StepPager(props: StepPagerProps) {
     </View>
   );
 
+  const translate = orientation === 'vertical' ? { translateY: offset } : { translateX: offset };
   return (
     <View
       testID="steps-pager"
       style={styles.pager}
       onLayout={onLayout}
-      {...(tall ? {} : responder.panHandlers)}
+      {...(screenReader ? {} : responder.panHandlers)}
+      // React Native Web passes wheel events through; React Native ignores the prop.
+      {...({ onWheel } as object)}
     >
       <Animated.View testID="steps-page" style={[styles.page, { transform: [translate] }]}>
-        {tall ? (
-          <ScrollView testID="steps-scroll" keyboardShouldPersistTaps="handled">
+        {screenReader ? (
+          <ScrollView
+            testID="steps-scroll"
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             {content}
           </ScrollView>
         ) : (
-          content
+          <Animated.View
+            testID="steps-scroller"
+            style={{ transform: [{ translateY: Animated.multiply(scrollY, -1) }] }}
+          >
+            {content}
+          </Animated.View>
         )}
       </Animated.View>
     </View>
   );
 }
 
-/** Whether the system asks for less motion (iOS, Android, and prefers-reduced-motion on web). */
-function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
+const SETTINGS = {
+  reduceMotionChanged: () => AccessibilityInfo.isReduceMotionEnabled(),
+  screenReaderChanged: () => AccessibilityInfo.isScreenReaderEnabled(),
+};
+
+/**
+ * An accessibility setting, kept current: reduced motion (iOS, Android, and
+ * prefers-reduced-motion on web), or whether TalkBack, VoiceOver or another screen reader is on.
+ */
+function useAccessibilitySetting(event: keyof typeof SETTINGS): boolean {
+  const [on, setOn] = useState(false);
   useEffect(() => {
     let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
-      if (mounted) setReduce(value);
+    void SETTINGS[event]().then((value) => {
+      if (mounted) setOn(value);
     });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    const subscription = AccessibilityInfo.addEventListener(event, setOn);
     return () => {
       mounted = false;
       subscription.remove();
     };
-  }, []);
-  return reduce;
+  }, [event]);
+  return on;
 }
 
 const styles = StyleSheet.create({

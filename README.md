@@ -133,8 +133,12 @@ In both step layouts:
 - The last step is a summary of the answers. Tapping one goes back to that field; Submit
   sends the form. A blocked `ref.submit()` goes to the first field with an error.
 - Each step change moves focus to the new step and is announced to screen readers.
-- Pages slide in, except when the system asks for reduced motion. A field taller than the
-  screen scrolls inside its page.
+- Pages slide in, except when the system asks for reduced motion.
+- A field taller than the screen (a long list of choices, say) scrolls with the same drag,
+  with no scroll bars. In the vertical layout, swiping scrolls it to its end and the next
+  swipe moves on; in the horizontal layout, up and down scroll it. The mouse wheel scrolls it
+  on web. With a screen reader on, the page scrolls natively so the screen reader can bring
+  what it focuses into view, and steps change with Next and Back.
 
 A step layout fills its parent, so give the form a parent with a height (for example
 `flex: 1`), not a `ScrollView`: a scrolling parent would take vertical swipes. Swiping

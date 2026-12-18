@@ -40,6 +40,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Step layouts: a field taller than the page (for example a list of checkboxes on a phone)
+  can be swiped past again. It no longer gets its own scroll view and scroll bars; the same
+  drag scrolls it and then changes the step.
+
 Found by the six example forms in `example/forms` (see `TEST_REPORT.md`).
 
 - An optional nested object (for example a billing address) no longer blocks submit when it is

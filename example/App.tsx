@@ -270,6 +270,8 @@ function FormDemo({
     [on, layout],
   );
   const steps = layout !== 'full';
+  // In a step layout the form needs the room; the preference buttons fold away.
+  const [showPrefs, setShowPrefs] = useState(false);
   return (
     <View style={steps ? styles.fill : null}>
       <View accessibilityRole="radiogroup" accessibilityLabel="Layout" style={styles.options}>
@@ -289,7 +291,20 @@ function FormDemo({
           </Pressable>
         ))}
       </View>
-      {showOptions ? (
+      {showOptions && steps ? (
+        <Pressable
+          testID="option-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showPrefs }}
+          onPress={() => {
+            setShowPrefs(!showPrefs);
+          }}
+          style={[styles.option, styles.optionToggle]}
+        >
+          <Text style={styles.optionText}>{showPrefs ? 'Hide options ▴' : 'Options ▾'}</Text>
+        </Pressable>
+      ) : null}
+      {showOptions && (!steps || showPrefs) ? (
         <View style={styles.options}>
           {options.map(([key, label]) => (
             <Pressable
@@ -335,7 +350,7 @@ function FormDemo({
         <Text style={styles.secondaryText}>Reset</Text>
       </Pressable>
       {result ? (
-        <Text testID="result" style={styles.result}>
+        <Text testID="result" style={styles.result} numberOfLines={steps ? 4 : undefined}>
           {result}
         </Text>
       ) : null}
@@ -373,6 +388,7 @@ const styles = StyleSheet.create({
   secondary: { alignItems: 'center', padding: 12, marginVertical: 8 },
   secondaryText: { color: '#0b57d0', fontSize: 16 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  optionToggle: { alignSelf: 'flex-start', marginBottom: 8 },
   option: {
     borderWidth: 1,
     borderColor: '#0b57d0',

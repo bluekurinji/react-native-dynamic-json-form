@@ -1,11 +1,13 @@
 import {
   FORM_LAYOUTS,
   SWIPE_START,
-  claimsDrag,
+  clampScroll,
+  dragMode,
   dragOffset,
   isFormLayout,
   progressLabel,
   resolveLayout,
+  scrollLimit,
   stepOrientation,
   swipeIntent,
 } from '../../src/core/layout';
@@ -34,19 +36,6 @@ describe('resolveLayout', () => {
     expect(stepOrientation('steps-vertical')).toBe('vertical');
     expect(stepOrientation('steps-horizontal')).toBe('horizontal');
     expect(stepOrientation('full')).toBeUndefined();
-  });
-});
-
-describe('claimsDrag', () => {
-  it('takes drags along the axis once they move far enough', () => {
-    expect(claimsDrag({ dx: 0, dy: -(SWIPE_START + 1) }, 'vertical')).toBe(true);
-    expect(claimsDrag({ dx: 0, dy: -SWIPE_START }, 'vertical')).toBe(false);
-    expect(claimsDrag({ dx: 30, dy: 2 }, 'horizontal')).toBe(true);
-  });
-
-  it('leaves drags across the axis to others', () => {
-    expect(claimsDrag({ dx: 40, dy: 20 }, 'vertical')).toBe(false);
-    expect(claimsDrag({ dx: 20, dy: 40 }, 'horizontal')).toBe(false);
   });
 });
 
@@ -98,5 +87,35 @@ describe('dragOffset', () => {
 describe('progressLabel', () => {
   it('counts from one', () => {
     expect(progressLabel(2, 7)).toBe('3 of 7');
+  });
+});
+
+describe('scrolling a tall page', () => {
+  it('scrolls as far as the page overflows', () => {
+    expect(scrollLimit(900, 600)).toBe(300);
+    expect(scrollLimit(400, 600)).toBe(0);
+    expect(clampScroll(-5, 300)).toBe(0);
+    expect(clampScroll(120, 300)).toBe(120);
+    expect(clampScroll(400, 300)).toBe(300);
+  });
+
+  it('ignores drags that have not moved far enough', () => {
+    expect(dragMode({ dx: 0, dy: -SWIPE_START }, 'vertical', 0, 300)).toBeUndefined();
+  });
+
+  it('horizontal layout: across changes page, up and down scroll a tall page', () => {
+    expect(dragMode({ dx: -40, dy: 5 }, 'horizontal', 0, 300)).toBe('page');
+    expect(dragMode({ dx: -40, dy: 5 }, 'horizontal', 0, 0)).toBe('page');
+    expect(dragMode({ dx: 5, dy: -40 }, 'horizontal', 0, 300)).toBe('scroll');
+    expect(dragMode({ dx: 5, dy: -40 }, 'horizontal', 0, 0)).toBeUndefined();
+  });
+
+  it('vertical layout: scrolls to the end first, then a new drag changes page', () => {
+    expect(dragMode({ dx: 0, dy: -40 }, 'vertical', 0, 0)).toBe('page');
+    expect(dragMode({ dx: 0, dy: -40 }, 'vertical', 0, 300)).toBe('scroll');
+    expect(dragMode({ dx: 0, dy: -40 }, 'vertical', 300, 300)).toBe('page');
+    expect(dragMode({ dx: 0, dy: 40 }, 'vertical', 300, 300)).toBe('scroll');
+    expect(dragMode({ dx: 0, dy: 40 }, 'vertical', 0, 300)).toBe('page');
+    expect(dragMode({ dx: -40, dy: 5 }, 'vertical', 0, 300)).toBeUndefined();
   });
 });
