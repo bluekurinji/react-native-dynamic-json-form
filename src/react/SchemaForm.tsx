@@ -8,11 +8,14 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { Controller, useFormState, type Control } from 'react-hook-form';
+import { useFormState, type Control } from 'react-hook-form';
+import { resolveLayout, stepOrientation, type FormLayout } from '../core/layout';
 import type { MappedErrors } from '../core/types';
 import { resolveTheme, type ColorScheme, type Theme, type ThemeProp } from '../theme/theme';
+import { FieldController } from './FieldController';
 import { cleanValues } from './resolver';
-import { useSchemaForm, type SchemaField, type UseSchemaFormOptions } from './useSchemaForm';
+import { StepForm, type StepFormHandle } from './StepForm';
+import { useSchemaForm, type UseSchemaFormOptions } from './useSchemaForm';
 
 export interface SchemaFormRef {
   /** Validates and, when valid, calls onSubmit. */
@@ -31,6 +34,13 @@ export interface SchemaFormProps extends UseSchemaFormOptions {
   theme?: ThemeProp;
   /** Forces light or dark mode. By default the form follows the device setting. */
   colorScheme?: ColorScheme;
+  /**
+   * Forces a layout: the whole form (`full`), or one field at a time swiping top to bottom
+   * (`steps-vertical`) or right to left (`steps-horizontal`). Without it the user's
+   * `preferences.layout` applies, then `full`. Step layouts fill their parent, so give the
+   * form a parent with a height (for example `flex: 1`), not a ScrollView.
+   */
+  layout?: FormLayout;
   /** Label of the built-in submit button. Defaults to "Submit". */
   submitLabel?: string;
   /** Hide the built-in button; submit with the ref instead. */
@@ -52,6 +62,7 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
     const {
       theme: themeProp,
       colorScheme,
+      layout: layoutProp,
       submitLabel = 'Submit',
       hideSubmit = false,
       disabled = false,
@@ -71,6 +82,8 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
     const schemaForm = useSchemaForm(options);
     const { form, fields, submit, reset, getValues, toErrors } = schemaForm;
 
+    const orientation = stepOrientation(resolveLayout(layoutProp, options.preferences?.layout));
+    const steps = useRef<StepFormHandle>(null);
     const handlers = useRef({ onSubmit, onChange, onError });
     handlers.current = { onSubmit, onChange, onError };
 
@@ -79,6 +92,7 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
         submit(
           (data) => handlers.current.onSubmit(data),
           (errors) => {
+            steps.current?.showErrors(errors);
             handlers.current.onError?.(errors);
           },
         ),
@@ -101,6 +115,28 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
         }),
       [form, toErrors],
     );
+
+    const formErrors = <FormErrors control={form.control} theme={theme} toErrors={toErrors} />;
+    if (orientation) {
+      return (
+        <View style={[styles.fill, { backgroundColor: theme.colors.background }, style]}>
+          <StepForm
+            ref={steps}
+            fields={fields}
+            form={form}
+            theme={theme}
+            orientation={orientation}
+            disabled={disabled}
+            submitLabel={submitLabel}
+            hideSubmit={hideSubmit}
+            formErrors={formErrors}
+            onSubmit={() => {
+              void runSubmit();
+            }}
+          />
+        </View>
+      );
+    }
 
     let lastGroups = '';
     const rendered: ReactNode[] = [];
@@ -137,7 +173,7 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
     return (
       <View style={[{ backgroundColor: theme.colors.background }, style]}>
         {rendered}
-        <FormErrors control={form.control} theme={theme} toErrors={toErrors} />
+        {formErrors}
         {hideSubmit ? null : (
           <SubmitButton
             label={submitLabel}
@@ -153,48 +189,6 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
     );
   },
 );
-
-interface FieldControllerProps {
-  field: SchemaField;
-  control: Control;
-  theme: Theme;
-  disabled: boolean;
-}
-
-/** One field: React Hook Form state wired to the chosen widget. */
-export function FieldController({ field, control, theme, disabled }: FieldControllerProps) {
-  const { Component } = field;
-  return (
-    <Controller
-      name={field.name}
-      control={control}
-      render={({ field: input, fieldState }) => (
-        <Component
-          name={field.name}
-          value={input.value as unknown}
-          onChange={input.onChange}
-          onBlur={input.onBlur}
-          inputRef={input.ref}
-          label={field.label}
-          error={fieldState.error?.message}
-          schema={field.schema}
-          uiSchema={field.ui}
-          disabled={disabled || field.disabled}
-          readonly={field.readonly}
-          required={field.required}
-          autofocus={field.autofocus}
-          placeholder={field.placeholder}
-          help={field.help}
-          description={field.description}
-          options={field.options}
-          widget={field.widget}
-          field={field}
-          theme={theme}
-        />
-      )}
-    />
-  );
-}
 
 function FormErrors({
   control,
@@ -270,5 +264,8 @@ function SubmitButton({
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   submit: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });
+
+export { FieldController };
