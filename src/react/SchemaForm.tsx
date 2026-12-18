@@ -1,8 +1,16 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { Controller, useFormState, type Control } from 'react-hook-form';
 import type { MappedErrors } from '../core/types';
-import { createTheme, type Theme, type ThemeOverride } from '../theme/theme';
+import { resolveTheme, type ColorScheme, type Theme, type ThemeProp } from '../theme/theme';
 import { cleanValues } from './resolver';
 import { useSchemaForm, type SchemaField, type UseSchemaFormOptions } from './useSchemaForm';
 
@@ -16,7 +24,13 @@ export interface SchemaFormRef {
 }
 
 export interface SchemaFormProps extends UseSchemaFormOptions {
-  theme?: ThemeOverride;
+  /**
+   * Colours, spacing, font sizes and radius. Applies in both light and dark mode; `light` and
+   * `dark` add overrides for one mode only.
+   */
+  theme?: ThemeProp;
+  /** Forces light or dark mode. By default the form follows the device setting. */
+  colorScheme?: ColorScheme;
   /** Label of the built-in submit button. Defaults to "Submit". */
   submitLabel?: string;
   /** Hide the built-in button; submit with the ref instead. */
@@ -36,7 +50,8 @@ export interface SchemaFormProps extends UseSchemaFormOptions {
 export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
   function SchemaForm(props, ref) {
     const {
-      theme: themeOverride,
+      theme: themeProp,
+      colorScheme,
       submitLabel = 'Submit',
       hideSubmit = false,
       disabled = false,
@@ -46,7 +61,13 @@ export const SchemaForm = forwardRef<SchemaFormRef, SchemaFormProps>(
       style,
       ...options
     } = props;
-    const theme = useMemo(() => createTheme(themeOverride), [themeOverride]);
+    const systemScheme = useColorScheme();
+    const scheme = colorScheme ?? systemScheme;
+    const largeText = options.preferences?.largeText === true;
+    const theme = useMemo(
+      () => resolveTheme(themeProp, { colorScheme: scheme, largeText }),
+      [themeProp, scheme, largeText],
+    );
     const schemaForm = useSchemaForm(options);
     const { form, fields, submit, reset, getValues, toErrors } = schemaForm;
 

@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createRef, type RefObject } from 'react';
-import { Text } from 'react-native';
+import { Text, useColorScheme } from 'react-native';
 import type { JSONSchema, MappedErrors, UiSchema } from '../../src/core/types';
 import { SchemaForm, type SchemaFormRef } from '../../src/react/SchemaForm';
+import { LARGE_TEXT_SCALE, darkTheme, defaultTheme } from '../../src/theme';
 import type { WidgetProps, Widgets } from '../../src/widgets/types';
 
 const schema: JSONSchema = {
@@ -294,6 +295,55 @@ describe('SchemaForm', () => {
       />,
     );
     expect(screen.getByTestId('submit')).toHaveStyle({ backgroundColor: '#ff0000' });
+  });
+
+  // React Native's Jest preset replaces useColorScheme with a jest.fn returning 'light'.
+  it('follows the device dark mode, unless colorScheme forces one', async () => {
+    const deviceScheme = jest.mocked(useColorScheme);
+    deviceScheme.mockReturnValue('dark');
+    try {
+      const { rerender } = await render(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('submit')).toHaveStyle({
+        backgroundColor: darkTheme.colors.primary,
+      });
+      expect(screen.getByTestId('from-label')).toHaveStyle({ color: darkTheme.colors.text });
+      await rerender(<SchemaForm schema={schema} colorScheme="light" onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('submit')).toHaveStyle({
+        backgroundColor: defaultTheme.colors.primary,
+      });
+      deviceScheme.mockReturnValue(null);
+      await rerender(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('from-label')).toHaveStyle({ color: defaultTheme.colors.text });
+      await rerender(<SchemaForm schema={schema} colorScheme="dark" onSubmit={jest.fn()} />);
+      expect(screen.getByTestId('from-label')).toHaveStyle({ color: darkTheme.colors.text });
+    } finally {
+      deviceScheme.mockReturnValue('light');
+    }
+  });
+
+  it('applies per-mode theme overrides', async () => {
+    await render(
+      <SchemaForm
+        schema={schema}
+        colorScheme="dark"
+        theme={{ dark: { colors: { primary: '#00ff00' } }, light: { colors: { primary: 'x' } } }}
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('submit')).toHaveStyle({ backgroundColor: '#00ff00' });
+  });
+
+  it('makes text larger with the largeText preference', async () => {
+    const { rerender } = await render(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
+    expect(screen.getByTestId('from-label')).toHaveStyle({
+      fontSize: defaultTheme.fontSize.label,
+    });
+    await rerender(
+      <SchemaForm schema={schema} preferences={{ largeText: true }} onSubmit={jest.fn()} />,
+    );
+    expect(screen.getByTestId('from-label')).toHaveStyle({
+      fontSize: Math.round(defaultTheme.fontSize.label * LARGE_TEXT_SCALE),
+    });
   });
 
   it('uses submitLabel, and hideSubmit with ref.submit()', async () => {
