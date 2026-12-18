@@ -1,5 +1,6 @@
 import {
   CheckboxWidget,
+  DateWidget,
   EmailWidget,
   IntegerWidget,
   MultiselectWidget,
@@ -30,6 +31,7 @@ describe('resolveWidget', () => {
     expect(resolveWidget('switch')).toBe(SwitchWidget);
     expect(resolveWidget('radio')).toBe(RadioWidget);
     expect(resolveWidget('multiselect')).toBe(MultiselectWidget);
+    expect(resolveWidget('date')).toBe(DateWidget);
   });
 
   it.each(Object.entries(widgetStandIns))('uses a stand-in for %s', (name, standIn) => {
@@ -39,7 +41,7 @@ describe('resolveWidget', () => {
   it('prefers widgets from the prop, also through stand-ins', () => {
     const Mine = () => null;
     expect(resolveWidget('text', { text: Mine })).toBe(Mine);
-    expect(resolveWidget('date', { text: Mine })).toBe(Mine);
+    expect(resolveWidget('time', { text: Mine })).toBe(Mine);
     expect(resolveWidget('email', { text: Mine })).toBe(EmailWidget);
     expect(resolveWidget('rating', { rating: Mine })).toBe(Mine);
   });

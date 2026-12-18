@@ -24,6 +24,41 @@ async function type(name: string, text: string) {
   await fireEvent(input, 'blur');
 }
 
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** Picks a `YYYY-MM-DD` date in a date field's calendar, tapping as a user would. */
+async function chooseDate(name: string, date: string) {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  await fireEvent.press(screen.getByTestId(`${name}-input`));
+  await fireEvent.press(screen.getByTestId(`${name}-title`));
+  for (let i = 0; i < 50 && !screen.queryByTestId(`${name}-year-${year}`); i += 1) {
+    const heading = String(screen.getByText(/^Choose a year: /).props.children);
+    const firstYear = Number(/(\d{4})–/.exec(heading)?.[1]);
+    await fireEvent.press(
+      screen.getByTestId(year < firstYear ? `${name}-previous` : `${name}-next`),
+    );
+  }
+  await fireEvent.press(screen.getByTestId(`${name}-year-${year}`));
+  // Now on the same month of the chosen year: step to the target month.
+  const shown = () => MONTHS.findIndex((m) => screen.queryByText(`${m} ${year} ▾`)) + 1;
+  while (shown() < month) await fireEvent.press(screen.getByTestId(`${name}-next`));
+  while (shown() > month) await fireEvent.press(screen.getByTestId(`${name}-previous`));
+  await fireEvent.press(screen.getByTestId(`${name}-day-${day}`));
+}
+
 /** Chooses an option: straight from a radio group, or by opening a select's list first. */
 async function pick(name: string, label: string) {
   const input = screen.getByTestId(`${name}-input`);
@@ -271,7 +306,7 @@ describe('6. edit-profile form (prefilled server data)', () => {
     await open(profile);
     await submit();
     await expectStatus('Blocked: birthday');
-    await type('birthday', '1990-02-28');
+    await chooseDate('birthday', '1990-02-28');
     await submit();
     await expectStatus('Submitted');
     expect(out('age')).toBe('age=42');

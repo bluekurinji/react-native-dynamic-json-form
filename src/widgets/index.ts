@@ -1,5 +1,6 @@
 import type { BuiltInWidget } from '../core/types';
 import { CheckboxWidget } from './CheckboxWidget';
+import { DateWidget } from './DateWidget';
 import { EmailWidget } from './EmailWidget';
 import { IntegerWidget } from './IntegerWidget';
 import { MultiselectWidget } from './MultiselectWidget';
@@ -15,6 +16,7 @@ import type { WidgetComponent, Widgets } from './types';
 
 export {
   CheckboxWidget,
+  DateWidget,
   EmailWidget,
   IntegerWidget,
   MultiselectWidget,
@@ -43,6 +45,7 @@ export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetCompon
   integer: IntegerWidget,
   checkbox: CheckboxWidget,
   select: SelectWidget,
+  date: DateWidget,
   multiselect: MultiselectWidget,
   radio: RadioWidget,
   switch: SwitchWidget,
@@ -52,7 +55,6 @@ export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetCompon
  * Built-in names without their own component yet, and the widget that stands in.
  */
 export const widgetStandIns: Readonly<Partial<Record<BuiltInWidget, BuiltInWidget>>> = {
-  date: 'text',
   time: 'text',
 };
 

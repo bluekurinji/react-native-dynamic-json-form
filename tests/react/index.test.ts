@@ -5,6 +5,7 @@ describe('public API', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         'CheckboxWidget',
+        'DateWidget',
         'EmailWidget',
         'IntegerWidget',
         'MultiselectWidget',
