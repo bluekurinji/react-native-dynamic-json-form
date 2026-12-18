@@ -2,7 +2,7 @@
  * The six example forms from example/forms, driven the way the Maestro flows in
  * example/.maestro drive them on a device. Each test states what a user should see.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { FormScreen } from '../../example/forms/FormScreen';
 import {
   choices,
@@ -24,9 +24,15 @@ async function type(name: string, text: string) {
   await fireEvent(input, 'blur');
 }
 
+/** Chooses an option: straight from a radio group, or by opening a select's list first. */
 async function pick(name: string, label: string) {
-  await fireEvent.press(screen.getByTestId(`${name}-input`));
-  await fireEvent.press(screen.getByRole('radio', { name: label }));
+  const input = screen.getByTestId(`${name}-input`);
+  let scope = input;
+  if (input.props.accessibilityRole !== 'radiogroup') {
+    await fireEvent.press(input);
+    scope = screen.getByTestId(`${name}-options`);
+  }
+  await fireEvent.press(within(scope).getByRole('radio', { name: label }));
 }
 
 async function submit() {
@@ -206,7 +212,6 @@ describe('4. preferences form (choices)', () => {
   it('flags a default that is not one of the choices, then accepts a real choice', async () => {
     await open(choices);
     await pick('rating', '4');
-    // `radio` falls back to the select widget until a radio widget exists.
     await pick('priority', 'None');
     await submit();
     await expectStatus('Blocked: size');
@@ -220,14 +225,14 @@ describe('4. preferences form (choices)', () => {
 
   it('gives every option a visible, tappable label, including an empty-string value', async () => {
     await open(choices);
-    await fireEvent.press(screen.getByTestId('color-input'));
-    const colours = screen.getAllByRole('radio');
+    // Three choices: a radio group by default, all visible without opening anything.
+    const colours = within(screen.getByTestId('color-input')).getAllByRole('radio');
     expect(colours.map((n) => String(n.props.accessibilityLabel))).toEqual([
       '(empty)',
       'red',
       'green',
     ]);
-    await fireEvent.press(screen.getByRole('radio', { name: '(empty)' }));
+    await pick('color', '(empty)');
     await pick('size', 'S');
     await pick('rating', '5');
     await pick('priority', 'High');

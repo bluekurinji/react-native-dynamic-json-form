@@ -5,6 +5,7 @@ import { IntegerWidget } from './IntegerWidget';
 import { NumberWidget } from './NumberWidget';
 import { PasswordWidget } from './PasswordWidget';
 import { PhoneWidget } from './PhoneWidget';
+import { RadioWidget } from './RadioWidget';
 import { SelectWidget } from './SelectWidget';
 import { SwitchWidget } from './SwitchWidget';
 import { TextareaWidget } from './TextareaWidget';
@@ -18,6 +19,7 @@ export {
   NumberWidget,
   PasswordWidget,
   PhoneWidget,
+  RadioWidget,
   SelectWidget,
   SwitchWidget,
   TextareaWidget,
@@ -39,6 +41,7 @@ export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetCompon
   integer: IntegerWidget,
   checkbox: CheckboxWidget,
   select: SelectWidget,
+  radio: RadioWidget,
   switch: SwitchWidget,
 };
 
@@ -49,7 +52,6 @@ export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetCompon
 export const widgetStandIns: Readonly<Partial<Record<BuiltInWidget, BuiltInWidget>>> = {
   date: 'text',
   time: 'text',
-  radio: 'select',
 };
 
 /**

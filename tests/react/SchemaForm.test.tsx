@@ -34,8 +34,7 @@ function mounted(ref: RefObject<SchemaFormRef | null>): SchemaFormRef {
 
 async function fillValid() {
   await fireEvent.changeText(screen.getByTestId('from-input'), 'YYC');
-  await fireEvent.press(screen.getByTestId('cabin-input'));
-  await fireEvent.press(screen.getByText('Business'));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Business' }));
 }
 
 describe('SchemaForm', () => {
@@ -43,7 +42,8 @@ describe('SchemaForm', () => {
     await render(<SchemaForm schema={schema} onSubmit={jest.fn()} />);
     expect(screen.getByTestId('from-input').type).toBe('TextInput');
     expect(screen.getByTestId('passengers-input')).toHaveDisplayValue('1');
-    expect(screen.getByLabelText('Cabin: not selected')).toBeOnTheScreen();
+    expect(screen.getByTestId('cabin-input')).toHaveProp('accessibilityRole', 'radiogroup');
+    expect(screen.getAllByRole('radio', { checked: false })).toHaveLength(2);
     expect(screen.getByRole('checkbox', { name: 'Flexible dates' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeOnTheScreen();
   });

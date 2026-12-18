@@ -5,6 +5,7 @@ import {
   NumberWidget,
   PasswordWidget,
   PhoneWidget,
+  RadioWidget,
   SelectWidget,
   SwitchWidget,
   TextareaWidget,
@@ -26,6 +27,7 @@ describe('resolveWidget', () => {
     expect(resolveWidget('password')).toBe(PasswordWidget);
     expect(resolveWidget('integer')).toBe(IntegerWidget);
     expect(resolveWidget('switch')).toBe(SwitchWidget);
+    expect(resolveWidget('radio')).toBe(RadioWidget);
   });
 
   it.each(Object.entries(widgetStandIns))('uses a stand-in for %s', (name, standIn) => {
