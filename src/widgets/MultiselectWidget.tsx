@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { OptionValue } from '../core/types';
-import { accessibilityHint, ariaState, FieldShell } from './FieldShell';
+import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /**
@@ -25,6 +25,7 @@ export function MultiselectWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const inactive = disabled || readonly;
   const chosen = Array.isArray(value) ? (value as unknown[]) : [];
   const isChosen = (option: OptionValue) => chosen.some((item) => Object.is(item, option));
@@ -39,6 +40,7 @@ export function MultiselectWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -57,7 +59,7 @@ export function MultiselectWidget(props: WidgetProps) {
               testID={`${name}-option-${index}`}
               accessibilityRole="checkbox"
               accessibilityLabel={option.label}
-              accessibilityHint={index === 0 ? accessibilityHint(help, error) : undefined}
+              {...(index === 0 ? a11y.control : {})}
               {...ariaState({ checked, disabled: inactive })}
               disabled={inactive}
               onPress={() => {

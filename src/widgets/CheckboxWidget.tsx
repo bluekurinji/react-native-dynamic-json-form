@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { accessibilityHint, ariaState, FieldShell } from './FieldShell';
+import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /** A box with a tick for a boolean. Each press validates straight away. */
@@ -19,12 +19,14 @@ export function CheckboxWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const checked = value === true;
   const inactive = disabled || readonly;
   const size = 24;
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -39,7 +41,7 @@ export function CheckboxWidget(props: WidgetProps) {
         testID={`${name}-input`}
         accessibilityRole="checkbox"
         accessibilityLabel={label}
-        accessibilityHint={accessibilityHint(help, error)}
+        {...a11y.control}
         {...ariaState({ checked, disabled: inactive })}
         disabled={inactive}
         onPress={() => {

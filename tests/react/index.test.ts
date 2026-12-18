@@ -51,6 +51,7 @@ describe('public API', () => {
         'resolveTheme',
         'resolveWidget',
         'toHookErrors',
+        'useFieldAccessibility',
         'useSchemaForm',
         'validate',
         'widgetStandIns',

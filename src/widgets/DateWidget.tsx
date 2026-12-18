@@ -17,7 +17,7 @@ import {
   today,
 } from '../core/dates';
 import type { Theme } from '../theme/theme';
-import { accessibilityHint, ariaState, FieldShell, inputStyle } from './FieldShell';
+import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /** Years shown at a time when choosing a year. */
@@ -48,6 +48,7 @@ export function DateWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const [open, setOpen] = useState(false);
   const inactive = disabled || readonly;
   const selected = parseDate(value);
@@ -68,6 +69,7 @@ export function DateWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -81,7 +83,7 @@ export function DateWidget(props: WidgetProps) {
         testID={`${name}-input`}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${shown}`}
-        accessibilityHint={accessibilityHint(help, error)}
+        {...a11y.control}
         {...ariaState({ disabled: inactive, expanded: open })}
         disabled={inactive}
         onPress={() => {

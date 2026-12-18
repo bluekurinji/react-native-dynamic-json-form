@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { accessibilityHint, ariaState, FieldShell } from './FieldShell';
+import { ariaState, FieldShell, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
 
 /**
@@ -24,6 +24,7 @@ export function RadioWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const inactive = disabled || readonly;
   const selectedIndex = options.findIndex((option) => Object.is(option.value, value));
   const choose = (next: unknown) => {
@@ -34,6 +35,7 @@ export function RadioWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -46,7 +48,7 @@ export function RadioWidget(props: WidgetProps) {
         testID={`${name}-input`}
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
-        accessibilityHint={accessibilityHint(help, error)}
+        {...a11y.control}
         {...ariaState({ disabled: inactive })}
       >
         {options.map((option, index) => {

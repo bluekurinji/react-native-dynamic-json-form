@@ -10,7 +10,7 @@ import {
   shortTime,
 } from '../core/times';
 import type { Theme } from '../theme/theme';
-import { accessibilityHint, ariaState, FieldShell, inputStyle } from './FieldShell';
+import { ariaState, FieldShell, inputStyle, useFieldAccessibility } from './FieldShell';
 import type { WidgetProps } from './types';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -38,6 +38,7 @@ export function TimeWidget(props: WidgetProps) {
     theme,
     inputRef,
   } = props;
+  const a11y = useFieldAccessibility({ required, description, help, error });
   const [draft, setDraft] = useState<TimeOfDay | null>(null);
   const inactive = disabled || readonly;
   const selected = parseTime(value);
@@ -56,6 +57,7 @@ export function TimeWidget(props: WidgetProps) {
 
   return (
     <FieldShell
+      ids={a11y.ids}
       name={name}
       label={label}
       required={required}
@@ -69,7 +71,7 @@ export function TimeWidget(props: WidgetProps) {
         testID={`${name}-input`}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${shown}`}
-        accessibilityHint={accessibilityHint(help, error)}
+        {...a11y.control}
         {...ariaState({ disabled: inactive, expanded: draft !== null })}
         disabled={inactive}
         onPress={() => {

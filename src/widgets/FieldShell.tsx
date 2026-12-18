@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useId, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { Theme } from '../theme/theme';
 
 export interface FieldShellProps {
@@ -13,6 +13,8 @@ export interface FieldShellProps {
   theme: Theme;
   /** False for widgets that show the label themselves, such as a checkbox. */
   showLabel?: boolean;
+  /** From useFieldAccessibility: lets the control point at the help, error and description. */
+  ids?: FieldIds;
   children: ReactNode;
 }
 
@@ -26,6 +28,7 @@ export function FieldShell({
   error,
   theme,
   showLabel = true,
+  ids,
   children,
 }: FieldShellProps) {
   const muted = { color: theme.colors.mutedText, fontSize: theme.fontSize.help };
@@ -48,19 +51,35 @@ export function FieldShell({
         </Text>
       ) : null}
       {description ? (
-        <Text testID={`${name}-description`} style={[muted, { marginBottom: theme.spacing.xs }]}>
+        <Text
+          testID={`${name}-description`}
+          nativeID={ids?.description}
+          style={[muted, { marginBottom: theme.spacing.xs }]}
+        >
           {description}
         </Text>
       ) : null}
       {children}
+      {required && ids && Platform.OS === 'web' ? (
+        // The * after the label is decoration; in the browser the control is described as
+        // required by this text, which is hidden from sight but not from screen readers.
+        <Text nativeID={ids.required} style={styles.visuallyHidden}>
+          Required
+        </Text>
+      ) : null}
       {help ? (
-        <Text testID={`${name}-help`} style={[muted, { marginTop: theme.spacing.xs }]}>
+        <Text
+          testID={`${name}-help`}
+          nativeID={ids?.help}
+          style={[muted, { marginTop: theme.spacing.xs }]}
+        >
           {help}
         </Text>
       ) : null}
       {error ? (
         <Text
           testID={`${name}-error`}
+          nativeID={ids?.error}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
           style={{
@@ -79,12 +98,64 @@ export function FieldShell({
 const styles = StyleSheet.create({
   field: { alignSelf: 'stretch' },
   label: { fontWeight: '600' },
+  visuallyHidden: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });
 
-/** Accessibility hint for a field: help text, then the error. */
-export function accessibilityHint(help?: string, error?: string): string | undefined {
-  const parts = [help, error].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join('. ') : undefined;
+/** Unique IDs for the parts of one field, so the control can point at them. */
+export interface FieldIds {
+  description: string;
+  help: string;
+  error: string;
+  required: string;
+}
+
+export interface FieldAccessibilityInput {
+  required: boolean;
+  description?: string;
+  help?: string;
+  error?: string;
+}
+
+/**
+ * What a field's control needs to tell screen readers it is required, what its description and
+ * help say, and what is wrong with it. Pass `ids` to FieldShell and spread `control` on the
+ * control. On Android and iOS that is a hint ("Required. Airport code. This field is
+ * required."); React Native Web drops hints, so in the browser it is `aria-describedby`
+ * pointing at the texts FieldShell shows, and `aria-invalid` while there is an error.
+ */
+export function useFieldAccessibility(input: FieldAccessibilityInput) {
+  const base = useId();
+  const ids: FieldIds = {
+    description: `${base}-description`,
+    help: `${base}-help`,
+    error: `${base}-error`,
+    required: `${base}-required`,
+  };
+  return { ids, control: fieldAccessibilityProps(input, ids, Platform.OS) };
+}
+
+/** The props useFieldAccessibility gives the control, for the given platform. */
+export function fieldAccessibilityProps(
+  { required, description, help, error }: FieldAccessibilityInput,
+  ids: FieldIds,
+  platform: string,
+) {
+  if (platform !== 'web') {
+    const parts = [required ? 'Required' : undefined, description, help, error];
+    const hint = parts.filter((part): part is string => Boolean(part)).join('. ');
+    return { accessibilityHint: hint || undefined };
+  }
+  const describedBy = [
+    required ? ids.required : undefined,
+    description ? ids.description : undefined,
+    help ? ids.help : undefined,
+    error ? ids.error : undefined,
+  ].filter((id): id is string => id !== undefined);
+  // React Native's types do not list these web-only props; React Native Web forwards them.
+  return {
+    ...(describedBy.length > 0 ? { 'aria-describedby': describedBy.join(' ') } : {}),
+    ...(error ? { 'aria-invalid': true } : {}),
+  } as object;
 }
 
 /** Shared look of text boxes and the select button. */
