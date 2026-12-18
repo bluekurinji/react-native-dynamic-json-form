@@ -16,6 +16,7 @@ describe('public API', () => {
         'RADIO_MAX_OPTIONS',
         'SchemaForm',
         'SelectWidget',
+        'SwitchWidget',
         'TEXTAREA_MIN_MAX_LENGTH',
         'TextWidget',
         'WARNING_PREFIX',
