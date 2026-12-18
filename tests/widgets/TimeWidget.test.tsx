@@ -18,7 +18,7 @@ describe('TimeWidget', () => {
     const { rerender } = await render(<TimeWidget {...props()} />);
     expect(screen.getByTestId('field-label')).toHaveTextContent('Field');
     expect(screen.getByText('Select a time')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Field: not selected')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Field: Select a time')).toBeOnTheScreen();
     await rerender(<TimeWidget {...props({ placeholder: 'Pick-up time' })} />);
     expect(screen.getByText('Pick-up time')).toBeOnTheScreen();
   });
@@ -43,14 +43,12 @@ describe('TimeWidget', () => {
     await render(<TimeWidget {...p} />);
     const picker = await openPicker();
     expect(within(picker).getByTestId('field-draft')).toHaveTextContent('09:00');
-    await fireEvent.press(screen.getByRole('button', { name: 'Hour 14' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Minute 35' }));
-    expect(screen.getByTestId('field-hour-14')).toHaveProp(
-      'accessibilityState',
-      expect.objectContaining({ selected: true }),
-    );
+    await fireEvent.press(screen.getByRole('radio', { name: 'Hour 14' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Minute 35' }));
+    expect(screen.getByTestId('field-hour-14')).toBeChecked();
+    expect(screen.getByTestId('field-hour-13')).not.toBeChecked();
     expect(p.onChange).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Set Field to 14:35' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done: set Field to 14:35' }));
     const given = `14:35:00${local}`;
     expect(p.onChange).toHaveBeenCalledWith(given);
     expect(validate({ type: 'string', format: 'time' }, given).valid).toBe(true);
@@ -62,10 +60,10 @@ describe('TimeWidget', () => {
     const p = props({ value: '23:59:00Z' });
     await render(<TimeWidget {...p} />);
     await openPicker();
-    await fireEvent.press(screen.getByRole('button', { name: 'One minute later' }));
+    await fireEvent.press(screen.getByRole('button', { name: '+1 minute' }));
     expect(screen.getByTestId('field-draft')).toHaveTextContent(/^00:00/);
-    await fireEvent.press(screen.getByRole('button', { name: 'One minute earlier' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'One minute earlier' }));
+    await fireEvent.press(screen.getByRole('button', { name: '−1 minute' }));
+    await fireEvent.press(screen.getByRole('button', { name: '−1 minute' }));
     await fireEvent.press(screen.getByTestId('field-done'));
     expect(p.onChange).toHaveBeenCalledWith('23:58:00Z');
   });

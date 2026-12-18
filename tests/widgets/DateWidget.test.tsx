@@ -16,15 +16,15 @@ describe('DateWidget', () => {
     const { rerender } = await render(<DateWidget {...props()} />);
     expect(screen.getByTestId('field-label')).toHaveTextContent('Field');
     expect(screen.getByText('Select a date')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Field: not selected')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Field: Select a date')).toBeOnTheScreen();
     await rerender(<DateWidget {...props({ placeholder: 'When?' })} />);
     expect(screen.getByText('When?')).toBeOnTheScreen();
   });
 
-  it('shows the value short, and reads it out in full', async () => {
+  it('shows the value short, and its name includes the text shown (WCAG label in name)', async () => {
     await render(<DateWidget {...props({ value: '2026-12-16' })} />);
     expect(screen.getByText('16 Dec 2026')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Field: Wednesday 16 December 2026')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Field: 16 Dec 2026')).toBeOnTheScreen();
   });
 
   it('shows a prefilled value that is not a real date as it is', async () => {
@@ -38,10 +38,9 @@ describe('DateWidget', () => {
     await render(<DateWidget {...p} />);
     const calendar = await openCalendar();
     expect(within(calendar).getByText('December 2026 ▾')).toBeOnTheScreen();
-    expect(screen.getByTestId('field-day-16')).toHaveProp(
-      'accessibilityState',
-      expect.objectContaining({ selected: true }),
-    );
+    // The days are a radio group: the chosen day is checked.
+    expect(screen.getByTestId('field-day-16')).toBeChecked();
+    expect(screen.getByTestId('field-day-17')).not.toBeChecked();
     await fireEvent.press(screen.getByLabelText('Sunday 20 December 2026'));
     expect(p.onChange).toHaveBeenCalledWith('2026-12-20');
     expect(p.onBlur).toHaveBeenCalledTimes(1);
@@ -73,7 +72,7 @@ describe('DateWidget', () => {
     expect(screen.getByText('Choose a year: 1980–1991')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Later years' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Earlier years' }));
-    await fireEvent.press(screen.getByRole('button', { name: '1990' }));
+    await fireEvent.press(screen.getByRole('radio', { name: '1990' }));
     expect(screen.getByText('March 1990 ▾')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('field-day-14'));
     expect(p.onChange).toHaveBeenCalledWith('1990-03-14');
@@ -100,9 +99,9 @@ describe('DateWidget', () => {
     await fireEvent.press(screen.getByTestId('field-day-5'));
     expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
     await fireEvent.press(screen.getByTestId('field-title'));
-    expect(screen.getByRole('button', { name: '2025' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '2026' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '2027' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: '2025' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: '2026' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: '2027' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Earlier years' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Later years' })).toBeDisabled();
     expect(p.onChange).not.toHaveBeenCalled();

@@ -80,7 +80,7 @@ export function DateWidget(props: WidgetProps) {
         ref={inputRef}
         testID={`${name}-input`}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected ? spokenDate(selected) : (raw ?? 'not selected')}`}
+        accessibilityLabel={`${label}: ${shown}`}
         accessibilityHint={accessibilityHint(help, error)}
         {...ariaState({ disabled: inactive, expanded: open })}
         disabled={inactive}
@@ -223,7 +223,7 @@ function Calendar({
             }}
           />
         </View>
-        <View style={styles.yearGrid}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Year" style={styles.yearGrid}>
           {years.map((year) => {
             const current = year === month.year;
             const allowed = yearAllowed(year);
@@ -231,9 +231,9 @@ function Calendar({
               <Pressable
                 key={year}
                 testID={`${name}-year-${year}`}
-                accessibilityRole="button"
+                accessibilityRole="radio"
                 accessibilityLabel={String(year)}
-                {...ariaState({ selected: current, disabled: !allowed })}
+                {...ariaState({ checked: current, disabled: !allowed })}
                 disabled={!allowed}
                 onPress={() => {
                   setMonth({ year, month: month.month });
@@ -327,53 +327,55 @@ function Calendar({
           </Text>
         ))}
       </View>
-      {monthGrid(month.year, month.month).map((week, w) => (
-        <View key={w} style={styles.row}>
-          {week.map((day, i) => {
-            if (day === null) return <View key={i} style={styles.cell} />;
-            const date = { ...month, day };
-            const isSelected = selected !== undefined && compareDates(date, selected) === 0;
-            const isToday = compareDates(date, now) === 0;
-            const allowed = inBounds(date, bounds);
-            return (
-              <Pressable
-                key={i}
-                testID={`${name}-day-${day}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${spokenDate(date)}${isToday ? ', today' : ''}`}
-                {...ariaState({ selected: isSelected, disabled: !allowed })}
-                disabled={!allowed}
-                onPress={() => {
-                  onChoose(date);
-                }}
-                style={[
-                  styles.cell,
-                  {
-                    borderRadius: theme.radius,
-                    backgroundColor: isSelected ? theme.colors.primary : 'transparent',
-                    borderWidth: isToday && !isSelected ? 1 : 0,
-                    borderColor: theme.colors.primary,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontSize: theme.fontSize.input,
-                    color: isSelected
-                      ? theme.colors.onPrimary
-                      : allowed
-                        ? theme.colors.text
-                        : theme.colors.mutedText,
-                    textDecorationLine: allowed ? 'none' : 'line-through',
+      <View accessibilityRole="radiogroup" accessibilityLabel={title}>
+        {monthGrid(month.year, month.month).map((week, w) => (
+          <View key={w} style={styles.row}>
+            {week.map((day, i) => {
+              if (day === null) return <View key={i} style={styles.cell} />;
+              const date = { ...month, day };
+              const isSelected = selected !== undefined && compareDates(date, selected) === 0;
+              const isToday = compareDates(date, now) === 0;
+              const allowed = inBounds(date, bounds);
+              return (
+                <Pressable
+                  key={i}
+                  testID={`${name}-day-${day}`}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${spokenDate(date)}${isToday ? ', today' : ''}`}
+                  {...ariaState({ checked: isSelected, disabled: !allowed })}
+                  disabled={!allowed}
+                  onPress={() => {
+                    onChoose(date);
                   }}
+                  style={[
+                    styles.cell,
+                    {
+                      borderRadius: theme.radius,
+                      backgroundColor: isSelected ? theme.colors.primary : 'transparent',
+                      borderWidth: isToday && !isSelected ? 1 : 0,
+                      borderColor: theme.colors.primary,
+                    },
+                  ]}
                 >
-                  {day}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+                  <Text
+                    style={{
+                      fontSize: theme.fontSize.input,
+                      color: isSelected
+                        ? theme.colors.onPrimary
+                        : allowed
+                          ? theme.colors.text
+                          : theme.colors.mutedText,
+                      textDecorationLine: allowed ? 'none' : 'line-through',
+                    }}
+                  >
+                    {day}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

@@ -68,7 +68,7 @@ export function TimeWidget(props: WidgetProps) {
         ref={inputRef}
         testID={`${name}-input`}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected ? shortTime(selected, local) : (raw ?? 'not selected')}`}
+        accessibilityLabel={`${label}: ${shown}`}
         accessibilityHint={accessibilityHint(help, error)}
         {...ariaState({ disabled: inactive, expanded: draft !== null })}
         disabled={inactive}
@@ -113,7 +113,7 @@ export function TimeWidget(props: WidgetProps) {
               <View style={styles.row}>
                 <Step
                   testID={`${name}-earlier`}
-                  label="One minute earlier"
+                  label="−1 minute"
                   symbol="−1"
                   theme={theme}
                   onPress={() => {
@@ -133,7 +133,7 @@ export function TimeWidget(props: WidgetProps) {
                 </Text>
                 <Step
                   testID={`${name}-later`}
-                  label="One minute later"
+                  label="+1 minute"
                   symbol="+1"
                   theme={theme}
                   onPress={() => {
@@ -178,7 +178,7 @@ export function TimeWidget(props: WidgetProps) {
                 <TextButton
                   testID={`${name}-done`}
                   label="Done"
-                  accessibilityLabel={`Set ${label} to ${shortTime(draft, local)}`}
+                  accessibilityLabel={`Done: set ${label} to ${shortTime(draft, local)}`}
                   theme={theme}
                   onPress={() => {
                     commit({ ...draft, second: 0 });
@@ -211,7 +211,7 @@ function Grid(props: {
       >
         {title}
       </Text>
-      <View style={styles.grid}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={title} style={styles.grid}>
         {values.map((v) => {
           const isCurrent = v === current;
           const text = String(v).padStart(2, '0');
@@ -219,9 +219,9 @@ function Grid(props: {
             <Pressable
               key={v}
               testID={`${name}-${v}`}
-              accessibilityRole="button"
+              accessibilityRole="radio"
               accessibilityLabel={`${title} ${text}`}
-              {...ariaState({ selected: isCurrent })}
+              {...ariaState({ checked: isCurrent })}
               onPress={() => {
                 onChoose(v);
               }}

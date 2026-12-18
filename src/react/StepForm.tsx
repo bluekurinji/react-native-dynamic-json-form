@@ -301,7 +301,6 @@ function Summary(props: {
             ref={i === 0 ? firstRef : undefined}
             testID={`summary-${f.name}`}
             accessibilityRole="button"
-            accessibilityLabel={`${f.label}: ${answer}`}
             accessibilityHint="Edit this answer"
             onPress={() => {
               onEdit(i);

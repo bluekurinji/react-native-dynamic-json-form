@@ -115,6 +115,6 @@ describe('SelectWidget', () => {
 
   it('has an accessibility label, and works with no options', async () => {
     await render(<SelectWidget {...selectProps({ options: undefined })} />);
-    expect(screen.getByLabelText('Field: not selected')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Field: Select…')).toBeOnTheScreen();
   });
 });

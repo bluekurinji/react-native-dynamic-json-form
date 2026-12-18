@@ -54,7 +54,7 @@ export function SelectWidget(props: WidgetProps) {
         ref={inputRef}
         testID={`${name}-input`}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected ? selected.label : 'not selected'}`}
+        accessibilityLabel={`${label}: ${shown}`}
         accessibilityHint={accessibilityHint(help, error)}
         {...ariaState({ disabled: inactive, expanded: open })}
         disabled={inactive}
