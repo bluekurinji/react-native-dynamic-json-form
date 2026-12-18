@@ -13,6 +13,8 @@ describe('public API', () => {
         'PhoneWidget',
         'TextareaWidget',
         'FieldController',
+        'firstFieldWithError',
+        'submitAnnouncement',
         'FORM_LAYOUTS',
         'FieldShell',
         'LARGE_TEXT_SCALE',

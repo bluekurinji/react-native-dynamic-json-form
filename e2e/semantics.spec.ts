@@ -62,3 +62,13 @@ test('the select, date and time buttons say what they show and whether they are 
   await page.getByRole('radio', { name: 'business' }).click();
   await expect(page.getByRole('button', { name: 'Cabin (select): business' })).toBeVisible();
 });
+
+test('a blocked submit moves focus to the first error and is announced', async ({ page }) => {
+  await page.getByTestId('submit').click();
+  await expect(page.getByRole('textbox', { name: 'Name (text)' })).toBeFocused();
+  const announcement = page.getByTestId('form-announcement');
+  await expect(announcement).toHaveAttribute('aria-live', 'polite');
+  await expect(announcement).toHaveText(
+    /^3 fields need attention\. Name \(text\): This field is required\./,
+  );
+});
