@@ -22,6 +22,7 @@ describe('public API', () => {
         'SwitchWidget',
         'TEXTAREA_MIN_MAX_LENGTH',
         'TextWidget',
+        'TimeWidget',
         'WARNING_PREFIX',
         'builtInWidgets',
         'chooseWidget',

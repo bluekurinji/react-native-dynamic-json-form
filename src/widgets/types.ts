@@ -36,7 +36,7 @@ export interface WidgetProps {
   description?: string;
   /** Choices for select, radio and multiselect widgets. */
   options?: FieldOption[];
-  /** The widget name that was chosen, e.g. `email` when the text widget stands in for it. */
+  /** The widget name that was chosen, e.g. `email`, or a custom name from the `widgets` prop. */
   widget: WidgetName;
   /** Everything parseSchema knows about the field. */
   field: FieldDescriptor;

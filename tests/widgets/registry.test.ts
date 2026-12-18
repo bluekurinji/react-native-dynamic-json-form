@@ -12,6 +12,7 @@ import {
   SwitchWidget,
   TextareaWidget,
   TextWidget,
+  TimeWidget,
   builtInWidgets,
   resolveWidget,
   widgetStandIns,
@@ -32,17 +33,39 @@ describe('resolveWidget', () => {
     expect(resolveWidget('radio')).toBe(RadioWidget);
     expect(resolveWidget('multiselect')).toBe(MultiselectWidget);
     expect(resolveWidget('date')).toBe(DateWidget);
+    expect(resolveWidget('time')).toBe(TimeWidget);
   });
 
-  it.each(Object.entries(widgetStandIns))('uses a stand-in for %s', (name, standIn) => {
-    expect(resolveWidget(name)).toBe(builtInWidgets[standIn]);
+  it('has a component of its own for every built-in name; nothing stands in any more', () => {
+    expect(Object.keys(builtInWidgets).sort()).toEqual(
+      [
+        'checkbox',
+        'date',
+        'email',
+        'integer',
+        'multiselect',
+        'number',
+        'password',
+        'phone',
+        'radio',
+        'select',
+        'switch',
+        'text',
+        'textarea',
+        'time',
+      ].sort(),
+    );
+    // Still exported, empty, for compatibility with 0.1.0.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    expect(widgetStandIns).toEqual({});
   });
 
-  it('prefers widgets from the prop, also through stand-ins', () => {
+  it('prefers widgets from the prop', () => {
     const Mine = () => null;
     expect(resolveWidget('text', { text: Mine })).toBe(Mine);
-    expect(resolveWidget('time', { text: Mine })).toBe(Mine);
+    expect(resolveWidget('text', { text: Mine })).toBe(Mine);
     expect(resolveWidget('email', { text: Mine })).toBe(EmailWidget);
+    expect(resolveWidget('email', { email: Mine })).toBe(Mine);
     expect(resolveWidget('rating', { rating: Mine })).toBe(Mine);
   });
 
