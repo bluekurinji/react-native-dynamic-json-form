@@ -1,11 +1,26 @@
 import type { BuiltInWidget } from '../core/types';
 import { CheckboxWidget } from './CheckboxWidget';
+import { EmailWidget } from './EmailWidget';
+import { IntegerWidget } from './IntegerWidget';
 import { NumberWidget } from './NumberWidget';
+import { PasswordWidget } from './PasswordWidget';
+import { PhoneWidget } from './PhoneWidget';
 import { SelectWidget } from './SelectWidget';
+import { TextareaWidget } from './TextareaWidget';
 import { TextWidget } from './TextWidget';
 import type { WidgetComponent, Widgets } from './types';
 
-export { CheckboxWidget, NumberWidget, SelectWidget, TextWidget };
+export {
+  CheckboxWidget,
+  EmailWidget,
+  IntegerWidget,
+  NumberWidget,
+  PasswordWidget,
+  PhoneWidget,
+  SelectWidget,
+  TextareaWidget,
+  TextWidget,
+};
 export { parseNumber } from './NumberWidget';
 export { FieldShell } from './FieldShell';
 export type { FieldShellProps } from './FieldShell';
@@ -14,7 +29,12 @@ export type { WidgetComponent, WidgetProps, Widgets } from './types';
 /** The built-in widgets that have their own component. */
 export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetComponent>>> = {
   text: TextWidget,
+  textarea: TextareaWidget,
+  email: EmailWidget,
+  phone: PhoneWidget,
+  password: PasswordWidget,
   number: NumberWidget,
+  integer: IntegerWidget,
   checkbox: CheckboxWidget,
   select: SelectWidget,
 };
@@ -24,13 +44,8 @@ export const builtInWidgets: Readonly<Partial<Record<BuiltInWidget, WidgetCompon
  * `multiselect` has no stand-in: those fields are not rendered until it exists.
  */
 export const widgetStandIns: Readonly<Partial<Record<BuiltInWidget, BuiltInWidget>>> = {
-  textarea: 'text',
-  email: 'text',
-  phone: 'text',
-  password: 'text',
   date: 'text',
   time: 'text',
-  integer: 'number',
   radio: 'select',
   switch: 'checkbox',
 };

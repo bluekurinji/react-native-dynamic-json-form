@@ -5,6 +5,11 @@ describe('public API', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         'CheckboxWidget',
+        'EmailWidget',
+        'IntegerWidget',
+        'PasswordWidget',
+        'PhoneWidget',
+        'TextareaWidget',
         'FieldController',
         'FieldShell',
         'NumberWidget',

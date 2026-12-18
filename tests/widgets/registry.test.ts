@@ -1,7 +1,12 @@
 import {
   CheckboxWidget,
+  EmailWidget,
+  IntegerWidget,
   NumberWidget,
+  PasswordWidget,
+  PhoneWidget,
   SelectWidget,
+  TextareaWidget,
   TextWidget,
   builtInWidgets,
   resolveWidget,
@@ -14,6 +19,11 @@ describe('resolveWidget', () => {
     expect(resolveWidget('number')).toBe(NumberWidget);
     expect(resolveWidget('checkbox')).toBe(CheckboxWidget);
     expect(resolveWidget('select')).toBe(SelectWidget);
+    expect(resolveWidget('textarea')).toBe(TextareaWidget);
+    expect(resolveWidget('email')).toBe(EmailWidget);
+    expect(resolveWidget('phone')).toBe(PhoneWidget);
+    expect(resolveWidget('password')).toBe(PasswordWidget);
+    expect(resolveWidget('integer')).toBe(IntegerWidget);
   });
 
   it.each(Object.entries(widgetStandIns))('uses a stand-in for %s', (name, standIn) => {
@@ -23,7 +33,8 @@ describe('resolveWidget', () => {
   it('prefers widgets from the prop, also through stand-ins', () => {
     const Mine = () => null;
     expect(resolveWidget('text', { text: Mine })).toBe(Mine);
-    expect(resolveWidget('email', { text: Mine })).toBe(Mine);
+    expect(resolveWidget('date', { text: Mine })).toBe(Mine);
+    expect(resolveWidget('email', { text: Mine })).toBe(EmailWidget);
     expect(resolveWidget('rating', { rating: Mine })).toBe(Mine);
   });
 
