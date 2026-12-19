@@ -18,6 +18,7 @@ describe('parseNumber', () => {
     ['abc', 'abc'],
     ['1,5', '1,5'],
     ['-', '-'],
+    ['1e999', '1e999'],
   ])('%j → %j', (text, expected) => {
     expect(parseNumber(text)).toBe(expected);
   });

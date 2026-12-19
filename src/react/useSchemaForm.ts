@@ -95,8 +95,8 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
 
   const formDataKey = JSON.stringify(formData ?? null);
   const defaultValues = useMemo(
-    () => initialValues(parsed.validationSchema, fields, formData),
-    [parsed, fields, formDataKey],
+    () =>     initialValues(parsed.validationSchema, parsed.fields, formData),
+        [parsed, formDataKey],
   );
 
   const resolver = useMemo(
@@ -144,9 +144,9 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
 
   const reset = useCallback(
     (values?: Record<string, unknown>) => {
-      form.reset(values ? initialValues(parsed.validationSchema, fields, values) : defaultValues);
+      form.reset(values ?       initialValues(parsed.validationSchema, parsed.fields, values) : defaultValues);
     },
-    [form, parsed, fields, defaultValues],
+          [form, parsed, defaultValues],
   );
 
   const getValues = useCallback(() => cleanValues(form.getValues()), [form]);
@@ -170,7 +170,7 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
  */
 function initialValues(
   schema: JSONSchema,
-  fields: readonly SchemaField[],
+  fields: readonly FieldDescriptor[],
   formData: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
   const values = getDefaultValues(schema, formData);
@@ -187,7 +187,7 @@ function initialValues(
 }
 
 /** A string value as the field's widget would store it; other values unchanged. */
-function fromText(field: SchemaField, value: unknown): unknown {
+function fromText(field: FieldDescriptor, value: unknown): unknown {
   if (typeof value !== 'string') return value;
   if (field.options?.some((option) => option.value === value)) return value;
   if (field.type === 'number' || field.type === 'integer') return parseNumber(value);

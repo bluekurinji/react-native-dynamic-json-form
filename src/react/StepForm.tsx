@@ -137,8 +137,10 @@ export const StepForm = forwardRef<StepFormHandle, StepFormProps>(function StepF
   );
 
   // After a move (not on first render): announce the step and move focus to it.
+  const announcedIndex = useRef(index);
   useEffect(() => {
-    if (!moved.current) return;
+    if (!moved.current || announcedIndex.current === index) return;
+    announcedIndex.current = index;
     const current = fields[index];
     const error = pendingError.current;
     pendingError.current = undefined;
