@@ -38,20 +38,135 @@ const GROUP_PREFIX = /^\?(?:<[=!]|[:=!]|<[^>]*>)/;
 /** A counted repeat with no upper limit, or a very high one, can run away like `*`. */
 const HIGH_REPEAT = 100;
 
+/** A group's place in the pattern, from just after its opening to its closing parenthesis. */
+interface GroupRange {
+  start: number;
+  end: number;
+  /** Where the `|` that split its branches are. */
+  bars: number[];
+}
+
 interface Group {
   /** Whether the text before the group ended in an unbounded repeat. */
   before: boolean;
   /** Whether an earlier branch of this group ended in one. */
   anyBranch: boolean;
+  start: number;
+  bars: number[];
+}
+
+/** One piece of a branch: a character, an escape, a class, `.` or a whole nested group. */
+interface Atom {
+  src: string;
+  /** Its repeat, such as `+` or `{2,3}`; empty when it has none. */
+  quant: string;
+}
+
+const QUANTIFIER = /^(?:[*+?]|\{\d+(?:,\d*)?\})\??/;
+/** Characters tried to tell whether two atoms can match the same one. */
+const SAMPLE = [
+  ...Array.from({ length: 256 }, (_, code) => String.fromCharCode(code)),
+  'α',
+  '中',
+  '😀',
+];
+
+/** The index just past the group or class that opens at `start`. */
+function skipPast(text: string, start: number): number {
+  let depth = 0;
+  let inClass = false;
+  let j = start;
+  do {
+    const char = text.charAt(j);
+    if (char === '\\') j += 1;
+    else if (inClass) inClass = char !== ']';
+    else if (char === '[') inClass = true;
+    else if (char === '(') depth += 1;
+    else if (char === ')') depth -= 1;
+    j += 1;
+  } while (j < text.length && (inClass || depth > 0));
+  return j;
+}
+
+/** Splits one branch of a group into atoms. A nested group is one atom. */
+function tokenize(text: string): Atom[] {
+  const atoms: Atom[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const start = i;
+    const char = text.charAt(i);
+    if (char === '\\') i += (ESCAPE.exec(text.slice(i)) as RegExpExecArray)[0].length;
+    else if (char === '[' || char === '(') i = skipPast(text, i);
+    else i += String.fromCodePoint(text.codePointAt(i) as number).length;
+    const src = text.slice(start, i);
+    const quant = QUANTIFIER.exec(text.slice(i))?.[0] ?? '';
+    i += quant.length;
+    atoms.push({ src, quant });
+  }
+  return atoms;
+}
+
+function matcher(src: string): RegExp | undefined {
+  try {
+    return new RegExp(`^(?:${src})$`, 'u');
+  } catch {
+    return undefined; // for example a back-reference, which means nothing alone
+  }
+}
+
+/** Whether some one character can be matched by both atoms. Nested groups are not compared. */
+function atomsOverlap(a: string, b: string): boolean {
+  if (a === b || a === '.' || b === '.') return true;
+  if (a.startsWith('(') || b.startsWith('(')) return false;
+  const literal = /^[^\\[]$/u;
+  if (literal.test(a) && literal.test(b)) return false;
+  const first = matcher(a);
+  const second = matcher(b);
+  return !!first && !!second && SAMPLE.some((char) => first.test(char) && second.test(char));
+}
+
+/**
+ * Whether two branches can match the same text, or one can be followed on from the other
+ * in more than one way: `a` and `aa` in `(a|aa)+`. A branch that is the start of the other
+ * counts only if what is left over can begin a branch, so `(ab|abc)+` is fine.
+ */
+function branchesOverlap(x: Atom[], y: Atom[], starts: string[]): boolean {
+  const shared = Math.min(x.length, y.length);
+  for (let i = 0; i < shared; i += 1) {
+    const a = x[i] as Atom;
+    const b = y[i] as Atom;
+    if (!atomsOverlap(a.src, b.src)) return false;
+    if (a.quant !== b.quant) return true;
+  }
+  const rest = (x.length > y.length ? x : y)[shared];
+  return rest === undefined || starts.some((start) => atomsOverlap(rest.src, start));
+}
+
+/** Whether two branches of the group can both match the same text, so repeating it blows up. */
+function hasOverlappingBranches(pattern: string, group: GroupRange): boolean {
+  const cuts = [group.start - 1, ...group.bars, group.end];
+  const branches = cuts
+    .slice(1)
+    .map((cut, index) => tokenize(pattern.slice((cuts[index] as number) + 1, cut)))
+    .filter((branch) => branch.length > 0);
+  const starts = branches.map((branch) => (branch[0] as Atom).src);
+  return branches.some((x, index) =>
+    branches.slice(index + 1).some((y) => branchesOverlap(x, y, starts)),
+  );
 }
 
 /**
  * Whether a regular expression is safe to run on text a user types. Rejects what does not
- * compile (Ajv would throw), what is very long, and the nested repeat that makes a
- * backtracking engine take exponential time: a group that ends in an unbounded repeat and is
- * itself repeated, such as `(a+)+`, `(a*)*` or `(a+b?)+`. A repeated group with something
- * after the inner repeat, such as `(\w+\.)*`, is allowed. This is a heuristic: it does not
- * find every slow pattern, for example `(a|aa)+`.
+ * compile (Ajv would throw), what is very long, and the two shapes that make a backtracking
+ * engine take exponential time:
+ * - a group that ends in an unbounded repeat and is itself repeated, such as `(a+)+`,
+ *   `(a*)*` or `(a+b?)+`; a repeated group with something after the inner repeat, such as
+ *   `(\w+\.)*`, is allowed;
+ * - a repeated group with branches that can match the same text, such as `(a|aa)+`,
+ *   `(\d|\w)+` or `(.|a)+`.
+ * This is a heuristic and does not find every slow pattern: it does not look inside a
+ * group nested in a branch, such as `((a|aa))+`, or compare branches of different shapes
+ * such as `(a|a*b)+`. Do not rely on it for patterns from sources you do not trust.
  */
 export function isSafePattern(pattern: string): boolean {
   if (pattern.length > MAX_PATTERN_LENGTH) return false;
@@ -66,6 +181,7 @@ export function isSafePattern(pattern: string): boolean {
   let anyBranch = false;
   let lastBefore = false; // `ends` before the last atom, to restore it for an optional atom
   let lastGroupEnds = false; // set when the last atom is a group
+  let lastGroup: GroupRange | undefined; // set when the last atom is a group
   let inClass = false;
   let afterQuantifier = false;
 
@@ -98,11 +214,13 @@ export function isSafePattern(pattern: string): boolean {
     if (quantifier) {
       if (quantifier.unbounded) {
         if (lastGroupEnds) return false;
+        if (lastGroup && hasOverlappingBranches(pattern, lastGroup)) return false;
         ends = true;
       } else if (quantifier.optional) {
         ends = lastBefore || lastGroupEnds;
       }
       lastGroupEnds = false;
+      lastGroup = undefined;
       afterQuantifier = true;
       continue;
     }
@@ -112,12 +230,15 @@ export function isSafePattern(pattern: string): boolean {
       anyBranch = anyBranch || ends;
       ends = false;
       lastGroupEnds = false;
+      lastGroup = undefined;
+      groups[groups.length - 1]?.bars.push(i);
     } else if (char === '(') {
-      groups.push({ before: ends, anyBranch });
       i += GROUP_PREFIX.exec(pattern.slice(i + 1))?.[0].length ?? 0;
+      groups.push({ before: ends, anyBranch, start: i + 1, bars: [] });
       ends = false;
       anyBranch = false;
       lastGroupEnds = false;
+      lastGroup = undefined;
     } else if (char === ')') {
       const group = groups.pop() as Group; // the pattern compiled, so its groups are balanced
       const body: boolean = ends || anyBranch;
@@ -125,12 +246,14 @@ export function isSafePattern(pattern: string): boolean {
       anyBranch = group.anyBranch;
       ends = body;
       lastGroupEnds = body;
+      lastGroup = { start: group.start, end: i, bars: group.bars };
     } else {
       if (char === '[') inClass = true;
       else if (char === '\\') i += (ESCAPE.exec(pattern.slice(i)) as RegExpExecArray)[0].length - 1;
       lastBefore = ends;
       ends = false;
       lastGroupEnds = false;
+      lastGroup = undefined;
     }
   }
   return true;
