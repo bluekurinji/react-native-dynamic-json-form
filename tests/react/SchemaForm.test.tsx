@@ -172,6 +172,17 @@ describe('SchemaForm', () => {
     });
   });
 
+  it('keeps what was typed when the parent passes new inline widgets or preferences', async () => {
+    const { rerender } = await render(
+      <SchemaForm schema={schema} widgets={{}} preferences={{}} onSubmit={jest.fn()} />,
+    );
+    await fireEvent.changeText(screen.getByTestId('from-input'), 'ABC');
+    await rerender(
+      <SchemaForm schema={schema} widgets={{}} preferences={{}} onSubmit={jest.fn()} />,
+    );
+    expect(screen.getByTestId('from-input')).toHaveDisplayValue('ABC');
+  });
+
   it('uses custom widgets, by replacing a built-in or by ui:widget', async () => {
     function Stars({ label, value, onChange }: WidgetProps) {
       return (

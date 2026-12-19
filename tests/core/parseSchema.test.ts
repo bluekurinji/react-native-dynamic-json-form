@@ -7,6 +7,7 @@ import {
 } from '../../src/core/parseSchema';
 import type { JSONSchema, UiSchema, UnsupportedFeature } from '../../src/core/types';
 import { cloneJson } from '../../src/core/utils';
+import { validate } from '../../src/core/validate';
 
 /** Parses with console.warn silenced, and returns what was warned. */
 function parse(schema: JSONSchema, uiSchema?: UiSchema, options?: ParseOptions) {
@@ -18,6 +19,20 @@ function parse(schema: JSONSchema, uiSchema?: UiSchema, options?: ParseOptions) 
 
 const names = (schema: JSONSchema, uiSchema?: UiSchema) =>
   parse(schema, uiSchema).fields.map((f) => f.name);
+
+describe('root $ref', () => {
+  it('keeps the root $defs so nested refs still validate', () => {
+    const { validationSchema } = parse({
+      $ref: '#/$defs/Form',
+      $defs: {
+        Form: { type: 'object', properties: { color: { $ref: '#/$defs/Color' } } },
+        Color: { type: 'string', enum: ['red', 'blue'] },
+      },
+    });
+    expect(validate(validationSchema, { color: 'red' }).valid).toBe(true);
+    expect(validate(validationSchema, { color: 'green' }).valid).toBe(false);
+  });
+});
 
 const flightSchema: JSONSchema = {
   type: 'object',

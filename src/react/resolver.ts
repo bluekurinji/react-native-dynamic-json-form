@@ -138,7 +138,7 @@ function prune(value: unknown, node: JSONSchema, root: JSONSchema): unknown {
       : undefined;
     if (!isPlainObject(property)) {
       const allowed =
-        schema.additionalProperties !== false || patterns.some((p) => new RegExp(p, 'u').test(key));
+        schema.additionalProperties !== false || patterns.some((p) => matches(p, key));
       if (allowed) result[key] = item;
       continue;
     }
@@ -148,6 +148,15 @@ function prune(value: unknown, node: JSONSchema, root: JSONSchema): unknown {
     result[key] = next;
   }
   return result;
+}
+
+/** Whether a patternProperties regex matches; an invalid pattern matches nothing. */
+function matches(pattern: string, key: string): boolean {
+  try {
+    return new RegExp(pattern, 'u').test(key);
+  } catch {
+    return false;
+  }
 }
 
 /** The schema behind local `$ref`s, or undefined when it cannot be followed. */

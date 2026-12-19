@@ -187,6 +187,15 @@ describe('pruneValues', () => {
     });
   });
 
+  it('ignores an invalid patternProperties regex instead of throwing', () => {
+    const schema: JSONSchema = {
+      type: 'object',
+      additionalProperties: false,
+      patternProperties: { '[': {} },
+    };
+    expect(pruneValues({ extra: 1 }, schema)).toEqual({});
+  });
+
   it('leaves non-object values alone', () => {
     expect(pruneValues({ home: 'text', note: 'x' }, shape)).toEqual({ home: 'text', note: 'x' });
   });

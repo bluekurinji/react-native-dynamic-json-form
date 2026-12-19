@@ -18,7 +18,7 @@ const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 export function parseNumber(text: string): unknown {
   const trimmed = text.trim();
   if (trimmed === '') return undefined;
-  return NUMBER.test(trimmed) ? Number(trimmed) : text;
+  return NUMBER.test(trimmed) && Number.isFinite(Number(trimmed)) ? Number(trimmed) : text;
 }
 
 /**

@@ -128,6 +128,12 @@ export function parseSchema(
   }
 
   const { fields, validation } = walkObject(ctx, resolved, '', [], uiSchema, []);
+  // A root that was a $ref lost its own $defs when it was replaced by its target.
+  for (const key of ['$defs', 'definitions'] as const) {
+    if (root[key] !== undefined && resolved.schema !== root) {
+      validation[key] = { ...(root[key] as object), ...(validation[key] as object | undefined) };
+    }
+  }
   delete validation.$schema;
   delete validation.$id;
   return { fields, unsupported: ctx.unsupported, validationSchema: validation };
