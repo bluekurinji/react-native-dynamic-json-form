@@ -95,8 +95,8 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
 
   const formDataKey = JSON.stringify(formData ?? null);
   const defaultValues = useMemo(
-    () =>     initialValues(parsed.validationSchema, parsed.fields, formData),
-        [parsed, formDataKey],
+    () => initialValues(parsed.validationSchema, parsed.fields, formData),
+    [parsed, formDataKey],
   );
 
   const resolver = useMemo(
@@ -144,9 +144,11 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
 
   const reset = useCallback(
     (values?: Record<string, unknown>) => {
-      form.reset(values ?       initialValues(parsed.validationSchema, parsed.fields, values) : defaultValues);
+      form.reset(
+        values ? initialValues(parsed.validationSchema, parsed.fields, values) : defaultValues,
+      );
     },
-          [form, parsed, defaultValues],
+    [form, parsed, defaultValues],
   );
 
   const getValues = useCallback(() => cleanValues(form.getValues()), [form]);
