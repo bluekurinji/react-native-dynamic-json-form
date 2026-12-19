@@ -5,6 +5,7 @@ import {
   WARNING_PREFIX,
   type ParseOptions,
 } from '../../src/core/parseSchema';
+import { MAX_TEXT_LENGTH } from '../../src/core/schemaSafety';
 import type { JSONSchema, UiSchema, UnsupportedFeature } from '../../src/core/types';
 import { cloneJson } from '../../src/core/utils';
 import { validate } from '../../src/core/validate';
@@ -725,12 +726,12 @@ describe('parseSchema: validationSchema', () => {
       required: ['name'],
       additionalProperties: false,
       properties: {
-        name: { type: 'string' },
+        name: { type: 'string', maxLength: MAX_TEXT_LENGTH },
         passport: {},
         address: {
           type: 'object',
           required: [],
-          properties: { city: { type: 'string' }, proof: {} },
+          properties: { city: { type: 'string', maxLength: MAX_TEXT_LENGTH }, proof: {} },
         },
       },
     });

@@ -157,6 +157,22 @@ describe('SchemaForm', () => {
     });
   });
 
+  it('drops keys that are not fields when stripUnknownFields is on', async () => {
+    const onSubmit = jest.fn();
+    await render(
+      <SchemaForm
+        schema={schema}
+        formData={{ from: 'YYZ', cabin: 'economy', isAdmin: true }}
+        stripUnknownFields
+        onSubmit={onSubmit}
+      />,
+    );
+    await fireEvent.press(screen.getByText('Submit'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({ from: 'YYZ', passengers: 1, cabin: 'economy' });
+    });
+  });
+
   it('starts again when formData changes, but not when it is a new equal object', async () => {
     const { rerender } = await render(
       <SchemaForm schema={schema} formData={{ from: 'YYZ' }} onSubmit={jest.fn()} />,

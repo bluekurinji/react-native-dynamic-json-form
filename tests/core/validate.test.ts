@@ -159,9 +159,27 @@ describe('createAjv', () => {
     expect(ajv.opts.allErrors).toBe(false);
     expect(ajv.validate({ type: 'string', format: 'email' }, 'nope')).toBe(false);
   });
-});
 
-describe('getSharedValidator', () => {
+  it('rejects uri values with a scheme that is not allowed', () => {
+    const ajv = createAjv({ allowedUriSchemes: ['https', 'MAILTO:'] });
+    const check = (value: string) => ajv.validate({ type: 'string', format: 'uri' }, value);
+    expect(check('https://example.com/a?b=1')).toBe(true);
+    expect(check('HTTPS://example.com')).toBe(true);
+    expect(check('mailto:a@example.com')).toBe(true);
+    expect(check('javascript:alert(1)')).toBe(false);
+    expect(check('data:text/html,<b>x</b>')).toBe(false);
+    expect(check('file:///etc/passwd')).toBe(false);
+    expect(check('http://example.com')).toBe(false);
+    expect(check('//example.com')).toBe(false);
+    expect(check('not a uri')).toBe(false);
+  });
+
+  it('accepts any scheme unless asked', () => {
+    expect(createAjv().validate({ type: 'string', format: 'uri' }, 'javascript:alert(1)')).toBe(
+      true,
+    );
+  });
+
   it('returns one validator, the one validate uses', () => {
     const shared = getSharedValidator();
     expect(getSharedValidator()).toBe(shared);

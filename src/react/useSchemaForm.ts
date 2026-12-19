@@ -34,6 +34,11 @@ export interface UseSchemaFormOptions {
   warn?: boolean;
   /** Your own validator, e.g. with extra formats. Defaults to the shared one. */
   validator?: Validator;
+  /**
+   * Drop every value that is not a rendered field (extra keys in `formData`, for example)
+   * before validating, so it never reaches `onSubmit`. Defaults to false.
+   */
+  stripUnknownFields?: boolean;
 }
 
 /** A field ready to render: its description, chosen widget name and component. */
@@ -69,6 +74,7 @@ export interface UseSchemaFormResult {
  */
 export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResult {
   const { schema, uiSchema, formData, preferences, widgets, translateError, validator } = options;
+  const { stripUnknownFields } = options;
   const warn = options.warn ?? true;
 
   // Callbacks may be new functions on every render; read the latest without reparsing.
@@ -104,10 +110,12 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
       createSchemaResolver({
         fields,
         validationSchema: parsed.validationSchema,
+        skippedPaths: parsed.skippedPaths,
+        stripUnknownFields,
         validator,
         translateError: (input) => translateRef.current?.(input),
       }),
-    [fields, parsed, validator],
+    [fields, parsed, validator, stripUnknownFields],
   );
 
   const form = useForm({
