@@ -32,6 +32,7 @@ describe('public API', () => {
         'TextWidget',
         'TimeWidget',
         'WARNING_PREFIX',
+        'applyConditions',
         'builtInWidgets',
         'chooseWidget',
         'cleanValues',

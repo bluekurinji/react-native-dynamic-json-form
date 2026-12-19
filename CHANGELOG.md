@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Conditional fields: `if`/`then`/`else`, `dependentSchemas` and `allOf` entries that hold them
+  now show their fields only while the condition holds, make fields required only then, and
+  leave hidden fields out of validation and submit. New exports: `applyConditions`,
+  `AppliedConditions`, `FieldCondition`; `FieldDescriptor` gains optional `when` and
+  `requiredWhen`.
 - Every widget in the requirements has its own component: `textarea`, `email`, `phone`,
   `password`, `integer`, `switch`, `radio`, `multiselect`, `date` and `time`, all in plain
   React Native. Arrays of choices render (as checkboxes) instead of being skipped.

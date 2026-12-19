@@ -29,6 +29,8 @@ export function mapErrors(
   const form: FieldError[] = [];
 
   for (const error of errors) {
+    // Ajv adds "must match then/else schema" after the errors of the branch itself.
+    if (error.keyword === 'if') continue;
     const field = findField(fieldSegments(error), byName);
     if (!field) {
       form.push(toFieldError(error, undefined, options));

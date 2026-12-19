@@ -1,4 +1,5 @@
 import type {
+  FieldCondition,
   FieldDescriptor,
   FieldOption,
   FieldType,
@@ -224,31 +225,11 @@ function walkObject(
   prefix: string[],
   ui: UiSchema,
   groups: string[],
-): { fields: FieldDescriptor[]; validation: JSONSchema } {
+): { fields: FieldDescriptor[]; validation: JSONSchema; loose: PendingRequired[] } {
   const { schema, seen } = resolved;
   const at = schemaPath === '' ? '/' : schemaPath;
   const validation: JSONSchema = { ...schema };
 
-  if (schema.if !== undefined || schema.then !== undefined || schema.else !== undefined) {
-    report(ctx, {
-      kind: 'conditional',
-      action: 'ignored-keyword',
-      schemaPath,
-      message: `Ignored if/then/else at ${at}: conditional fields are not supported yet.`,
-    });
-    delete validation.if;
-    delete validation.then;
-    delete validation.else;
-  }
-  if (schema.dependentSchemas !== undefined) {
-    report(ctx, {
-      kind: 'dependent-schemas',
-      action: 'ignored-keyword',
-      schemaPath: `${schemaPath}/dependentSchemas`,
-      message: `Ignored dependentSchemas at ${at}: it is not supported yet.`,
-    });
-    delete validation.dependentSchemas;
-  }
   if (isPlainObject(schema.additionalProperties) || schema.patternProperties !== undefined) {
     report(ctx, {
       kind: 'additional-properties',
@@ -298,7 +279,191 @@ function walkObject(
   if (skipped.size > 0 && Array.isArray(schema.required)) {
     validation.required = required.filter((key) => !skipped.has(key));
   }
-  return { fields, validation };
+  const loose = walkBranches(ctx, { resolved, schemaPath, prefix, ui, groups, validation, fields });
+  return { fields, validation, loose };
+}
+
+interface PendingRequired {
+  /** The dotted name of a field that a branch requires but does not declare. */
+  name: string;
+  conditions: FieldCondition[];
+}
+
+interface Branch {
+  raw: unknown;
+  schemaPath: string;
+  /** What must hold for this branch to apply. */
+  conditions: FieldCondition[];
+  /** Puts the branch's validation schema back where the branch was found. */
+  assign: (validation: JSONSchema, branch: JSONSchema) => void;
+}
+
+interface BranchWalk {
+  resolved: Resolved;
+  schemaPath: string;
+  prefix: string[];
+  ui: UiSchema;
+  groups: string[];
+  /** The object's validation schema, updated in place. */
+  validation: JSONSchema;
+  /** The object's fields, extended in place with the fields its branches add. */
+  fields: FieldDescriptor[];
+}
+
+/**
+ * Handles `if`/`then`/`else`, `dependentSchemas` and the `allOf` entries that hold them. Each
+ * branch is read like an object of its own: the fields it adds are hidden until its condition
+ * holds, and its `required` list makes fields required only then. The validation schema keeps
+ * every branch, so Ajv enforces them.
+ */
+function walkBranches(ctx: Context, walk: BranchWalk): PendingRequired[] {
+  const { schema, seen } = walk.resolved;
+  const { schemaPath, prefix, validation, fields } = walk;
+  const at = schemaPath === '' ? '/' : schemaPath;
+  const loose: PendingRequired[] = [];
+
+  for (const branch of findBranches(ctx, schema, schemaPath, prefix)) {
+    if (!isPlainObject(branch.raw)) continue;
+    const resolved = resolveRefs(ctx, branch.raw, seen);
+    if ('problem' in resolved) {
+      report(ctx, {
+        kind: resolved.problem.kind,
+        action: 'ignored-keyword',
+        schemaPath: branch.schemaPath,
+        message: `Ignored the schema at ${branch.schemaPath}: ${resolved.problem.reason}.`,
+      });
+      branch.assign(validation, {});
+      continue;
+    }
+    const child = walkObject(ctx, resolved, branch.schemaPath, prefix, walk.ui, walk.groups);
+    branch.assign(validation, child.validation);
+
+    for (const field of child.fields) {
+      const index = fields.findIndex((existing) => existing.name === field.name);
+      const existing = fields[index];
+      if (!existing) {
+        fields.push(underConditions(field, branch.conditions));
+        continue;
+      }
+      // A branch that repeats a field only adds rules, which Ajv enforces.
+      if (field.required) fields[index] = requiredWhen(existing, branch.conditions);
+      if (existing.when) {
+        report(ctx, {
+          kind: 'conditional',
+          action: 'skipped-field',
+          schemaPath: field.schemaPath,
+          field: field.name,
+          message: `Skipped field "${field.name}" (${field.schemaPath}): another branch of the schema at ${at} already adds a field with that name.`,
+        });
+      }
+    }
+
+    // Names a branch requires without declaring them belong to an enclosing object, or to an
+    // outer branch when this one is nested.
+    const markRequired = (name: string, conditions: FieldCondition[]) => {
+      const index = fields.findIndex((field) => field.name === name);
+      const existing = fields[index];
+      if (existing) fields[index] = requiredWhen(existing, conditions);
+      else loose.push({ name, conditions });
+    };
+    for (const pending of child.loose) {
+      markRequired(pending.name, [...branch.conditions, ...pending.conditions]);
+    }
+    const declared = isPlainObject(resolved.schema.properties) ? resolved.schema.properties : {};
+    const listed = Array.isArray(resolved.schema.required) ? resolved.schema.required : [];
+    for (const key of listed) {
+      if (!Object.prototype.hasOwnProperty.call(declared, key)) {
+        markRequired([...prefix, key].join('.'), branch.conditions);
+      }
+    }
+  }
+  return loose;
+}
+
+function findBranches(
+  ctx: Context,
+  schema: JSONSchema,
+  schemaPath: string,
+  prefix: string[],
+): Branch[] {
+  const branches: Branch[] = [];
+  const at = schemaPath === '' ? '/' : schemaPath;
+
+  if (schema.if !== undefined) {
+    if (isPlainObject(schema.if)) {
+      const test = { type: 'if', path: prefix, pointer: `${schemaPath}/if` } as const;
+      branches.push(
+        {
+          raw: schema.then,
+          schemaPath: `${schemaPath}/then`,
+          conditions: [{ ...test, holds: true }],
+          assign: (validation, branch) => (validation.then = branch),
+        },
+        {
+          raw: schema.else,
+          schemaPath: `${schemaPath}/else`,
+          conditions: [{ ...test, holds: false }],
+          assign: (validation, branch) => (validation.else = branch),
+        },
+      );
+    } else {
+      report(ctx, {
+        kind: 'conditional',
+        action: 'ignored-keyword',
+        schemaPath: `${schemaPath}/if`,
+        message: `Ignored if/then/else at ${at}: "if" must be a schema object, so no fields are added.`,
+      });
+    }
+  }
+
+  if (isPlainObject(schema.dependentSchemas)) {
+    for (const key of Object.keys(schema.dependentSchemas)) {
+      branches.push({
+        raw: schema.dependentSchemas[key],
+        schemaPath: `${schemaPath}/dependentSchemas/${escapePointer(key)}`,
+        conditions: [{ type: 'present', path: prefix, key, holds: true }],
+        assign: (validation, branch) => {
+          validation.dependentSchemas = { ...validation.dependentSchemas, [key]: branch };
+        },
+      });
+    }
+  }
+
+  if (Array.isArray(schema.allOf)) {
+    schema.allOf.forEach((entry: unknown, index) => {
+      if (
+        !isPlainObject(entry) ||
+        (entry.if === undefined && entry.dependentSchemas === undefined)
+      ) {
+        return;
+      }
+      branches.push({
+        raw: entry,
+        schemaPath: `${schemaPath}/allOf/${index}`,
+        conditions: [],
+        assign: (validation, branch) => {
+          const entries = [...(validation.allOf as JSONSchema[])];
+          entries[index] = branch;
+          validation.allOf = entries;
+        },
+      });
+    });
+  }
+  return branches;
+}
+
+/** The field, shown only while the conditions (and any it already has) hold. */
+function underConditions(field: FieldDescriptor, conditions: FieldCondition[]): FieldDescriptor {
+  if (conditions.length === 0) return field;
+  const result: FieldDescriptor = { ...field, when: [...conditions, ...(field.when ?? [])] };
+  if (field.requiredWhen) {
+    result.requiredWhen = field.requiredWhen.map((group) => [...conditions, ...group]);
+  }
+  return result;
+}
+
+function requiredWhen(field: FieldDescriptor, conditions: FieldCondition[]): FieldDescriptor {
+  return { ...field, requiredWhen: [...(field.requiredWhen ?? []), conditions] };
 }
 
 function parseProperty(ctx: Context, input: PropertyInput): PropertyOutcome {

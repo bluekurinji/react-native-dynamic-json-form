@@ -20,6 +20,8 @@ export { isSafePattern, MAX_ITEMS, MAX_TEXT_LENGTH } from './schemaSafety';
 export { mapErrors, defaultErrorMessage, interpolate } from './mapErrors';
 export type { MapErrorsOptions } from './mapErrors';
 export { getDefaultValues } from './defaults';
+export { applyConditions } from './conditions';
+export type { AppliedConditions } from './conditions';
 export { FORM_LAYOUTS, isFormLayout, resolveLayout } from './layout';
 export type { FormLayout } from './layout';
 export { firstFieldWithError, submitAnnouncement } from './announce';

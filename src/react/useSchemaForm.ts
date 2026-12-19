@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type FieldErrors, type UseFormReturn } from 'react-hook-form';
 import { chooseWidget } from '../core/chooseWidget';
+import { applyConditions } from '../core/conditions';
 import { getDefaultValues } from '../core/defaults';
 import { WARNING_PREFIX, parseSchema } from '../core/parseSchema';
 import type {
@@ -14,7 +15,7 @@ import type {
   WidgetName,
 } from '../core/types';
 import { isPlainObject } from '../core/utils';
-import type { Validator } from '../core/validate';
+import { getSharedValidator, type Validator } from '../core/validate';
 import { parseNumber, resolveWidget } from '../widgets';
 import type { WidgetComponent, Widgets } from '../widgets/types';
 import { cleanValues, createSchemaResolver, fromHookErrors } from './resolver';
@@ -94,7 +95,7 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
     [schemaKey, warn],
   );
 
-  const fields = useMemo(
+  const allFields = useMemo(
     () => buildFields(parsed.fields, preferences, widgets, warn),
     [parsed, preferences, widgets, warn],
   );
@@ -108,14 +109,14 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
   const resolver = useMemo(
     () =>
       createSchemaResolver({
-        fields,
+        fields: allFields,
         validationSchema: parsed.validationSchema,
         skippedPaths: parsed.skippedPaths,
         stripUnknownFields,
         validator,
         translateError: (input) => translateRef.current?.(input),
       }),
-    [fields, parsed, validator, stripUnknownFields],
+    [allFields, parsed, validator, stripUnknownFields],
   );
 
   const form = useForm({
@@ -124,6 +125,39 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
     defaultValues,
     resolver,
   });
+
+  // Fields a condition hides (see applyConditions) are not rendered; the answers decide.
+  const conditional = allFields.some((field) => field.when || field.requiredWhen);
+  const shownFor = useCallback(
+    (values: Record<string, unknown>) =>
+      applyConditions(
+        allFields,
+        cleanValues(values),
+        parsed.validationSchema,
+        validator ?? getSharedValidator(),
+      ).fields,
+    [allFields, parsed, validator],
+  );
+  const initiallyShown = useMemo(() => shownFor(defaultValues), [shownFor, defaultValues]);
+  const [shown, setShown] = useState(() => ({ source: allFields, list: initiallyShown }));
+  const refreshShown = useCallback(() => {
+    const list = shownFor(form.getValues());
+    setShown((before) =>
+      before.source === allFields && sameFields(before.list, list)
+        ? before
+        : { source: allFields, list },
+    );
+  }, [form, shownFor, allFields]);
+  useEffect(() => {
+    if (!conditional) return undefined;
+    refreshShown();
+    return form.subscribe({ formState: { values: true }, callback: refreshShown });
+  }, [conditional, form, refreshShown]);
+  const fields = !conditional
+    ? allFields
+    : shown.source === allFields
+      ? shown.list
+      : initiallyShown;
 
   // A new schema or new formData starts the form again.
   const firstRender = useRef(true);
@@ -135,7 +169,10 @@ export function useSchemaForm(options: UseSchemaFormOptions): UseSchemaFormResul
     form.reset(defaultValues);
   }, [form, defaultValues]);
 
-  const toErrors = useCallback((errors: FieldErrors) => fromHookErrors(errors, fields), [fields]);
+  const toErrors = useCallback(
+    (errors: FieldErrors) => fromHookErrors(errors, allFields),
+    [allFields],
+  );
 
   const submit = useCallback<UseSchemaFormResult['submit']>(
     (onValid, onInvalid) =>
@@ -211,6 +248,17 @@ function parentOf(values: Record<string, unknown>, path: readonly string[]) {
     node = isPlainObject(node) ? node[key] : undefined;
   }
   return isPlainObject(node) ? node : undefined;
+}
+
+/** Whether two lists hold the same fields, in the same order, with the same `required`. */
+function sameFields(a: readonly SchemaField[], b: readonly SchemaField[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((field, index) => {
+      const other = b[index] as SchemaField;
+      return field.name === other.name && field.required === other.required;
+    })
+  );
 }
 
 function buildFields(

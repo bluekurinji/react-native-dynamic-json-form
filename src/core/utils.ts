@@ -24,10 +24,14 @@ export function resolvePointer(root: JSONSchema, ref: string): JSONSchema | unde
   let node: unknown = root;
   for (const raw of ref.slice(2).split('/')) {
     const segment = unescapePointer(decodeURIComponent(raw));
-    if (!isPlainObject(node) || !Object.prototype.hasOwnProperty.call(node, segment)) {
+    if (
+      typeof node !== 'object' ||
+      node === null ||
+      !Object.prototype.hasOwnProperty.call(node, segment)
+    ) {
       return undefined;
     }
-    node = node[segment];
+    node = (node as Record<string, unknown>)[segment];
   }
   return isPlainObject(node) ? node : undefined;
 }
@@ -40,6 +44,20 @@ export function humanize(key: string): string {
     .trim()
     .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** A copy of `values` without the value at `path`. */
+export function removePath(
+  values: Record<string, unknown>,
+  path: readonly string[],
+): Record<string, unknown> {
+  const [head, ...rest] = path;
+  if (head === undefined || !Object.prototype.hasOwnProperty.call(values, head)) return values;
+  const child = values[head];
+  if (rest.length === 0) {
+    return Object.fromEntries(Object.entries(values).filter(([key]) => key !== head));
+  }
+  return isPlainObject(child) ? { ...values, [head]: removePath(child, rest) } : values;
 }
 
 /** Deep copy for JSON-like data. */

@@ -121,6 +121,23 @@ export interface FieldOption {
   label: string;
 }
 
+/**
+ * A test on the values of one object, taken from `if`/`then`/`else` or `dependentSchemas`.
+ * It holds when the test's result equals `holds`.
+ */
+export type FieldCondition = { path: string[]; holds: boolean } & (
+  | {
+      type: 'if';
+      /** JSON Pointer to the `if` schema inside the validation schema. */
+      pointer: string;
+    }
+  | {
+      type: 'present';
+      /** The property that must have a value, for `dependentSchemas`. */
+      key: string;
+    }
+);
+
 /** One renderable field, produced by parseSchema. */
 export interface FieldDescriptor {
   /** React Hook Form name: property keys joined with dots, e.g. `address.city`. */
@@ -148,6 +165,16 @@ export interface FieldDescriptor {
   options?: FieldOption[];
   /** Labels of the nested objects this field sits in, outermost first. */
   groups: string[];
+  /**
+   * The field is shown only while every condition holds (see applyConditions). Set for fields
+   * that `then`, `else` or `dependentSchemas` add.
+   */
+  when?: FieldCondition[];
+  /**
+   * The field is also required while all conditions of any one group hold, for a `required`
+   * list inside `then`, `else` or `dependentSchemas`.
+   */
+  requiredWhen?: FieldCondition[][];
 }
 
 export type UnsupportedFeatureKind =
