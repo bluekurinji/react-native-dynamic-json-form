@@ -37,6 +37,7 @@ describe('isSafePattern', () => {
     '(a{1,})+',
     '(a{1,200})+',
     '(a+)+?',
+    '(\\p{L}+)+',
   ])('rejects %s', (pattern) => {
     expect(isSafePattern(pattern)).toBe(false);
   });
@@ -58,6 +59,10 @@ describe('isSafePattern', () => {
     '^.*$',
     '^a+?b*?$',
     '^[\\]a]+$',
+    '^\\p{L}+$',
+    '^\\P{Lu}{2,}$',
+    '^\\u{1F600}+$',
+    '^(?<n>a)\\k<n>$',
   ])('accepts %s', (pattern) => {
     expect(isSafePattern(pattern)).toBe(true);
   });

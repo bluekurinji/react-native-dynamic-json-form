@@ -31,6 +31,8 @@ export function isTooComplex(schema: unknown): boolean {
 
 /** A counted repeat: `{2}`, `{2,}`, `{2,5}`. */
 const COUNTED = /^\{(\d+)(,(\d*))?\}/;
+/** An escape: `\p{L}`, `\u{1F600}` and `\k<name>` have braces that are not a repeat. */
+const ESCAPE = /^\\(?:[pPu]\{[^}]*\}|k<[^>]*>|[\s\S])/;
 /** What may follow `(?` at the start of a group that is not a plain capture. */
 const GROUP_PREFIX = /^\?(?:<[=!]|[:=!]|<[^>]*>)/;
 /** A counted repeat with no upper limit, or a very high one, can run away like `*`. */
@@ -125,7 +127,7 @@ export function isSafePattern(pattern: string): boolean {
       lastGroupEnds = body;
     } else {
       if (char === '[') inClass = true;
-      else if (char === '\\') i += 1;
+      else if (char === '\\') i += (ESCAPE.exec(pattern.slice(i)) as RegExpExecArray)[0].length - 1;
       lastBefore = ends;
       ends = false;
       lastGroupEnds = false;
