@@ -39,19 +39,19 @@ Findings come from reading `src/` on `main` (`27d46e5`) and from small probes of
 
 ## Status after the fixes
 
-| #    | Status            | How                                                                                                                                |
-| ---- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Fixed (heuristic) | Unsafe or invalid patterns are ignored with an `unsafe-pattern` warning. It does not catch every slow pattern, such as `(a\|aa)+`. |
-| 2, 3 | Fixed             | Depth and size limits, and a try/catch in the resolver (one form-level error, one warning without the input).                      |
-| 4    | Documented        | `allErrors` stays on and is overridable; the README says so.                                                                       |
-| 5    | Fixed             | Values of skipped fields are dropped from submitted data (`skippedPaths`).                                                         |
-| 6, 8 | Fixed             | Default `maxLength` 10,000 and `maxItems` 1,000 when the schema sets none.                                                         |
-| 7    | Fixed, opt-in     | `stripUnknownFields` (default off).                                                                                                |
-| 9    | Fixed, opt-in     | `createAjv({ allowedUriSchemes })` (default off).                                                                                  |
-| 10   | Fixed             | `ui:autocomplete: "new-password"`.                                                                                                 |
-| 11   | Fixed             | Password fields never put the compared value in params or messages.                                                                |
-| 12   | Fixed             | Unsafe integers stay text and fail with "Must be a whole number."                                                                  |
-| 17   | Fixed             | README example no longer logs data.                                                                                                |
-| 20   | Open (dev only)   | Nothing ships; re-check when Jest or the RN preset update.                                                                         |
+| #    | Status            | How                                                                                                                                  |
+| ---- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | Fixed (heuristic) | Unsafe or invalid patterns are ignored with an `unsafe-pattern` warning. It does not catch every slow pattern, such as `((a\|aa))+`. |
+| 2, 3 | Fixed             | Depth and size limits, and a try/catch in the resolver (one form-level error, one warning without the input).                        |
+| 4    | Documented        | `allErrors` stays on and is overridable; the README says so.                                                                         |
+| 5    | Fixed             | Values of skipped fields are dropped from submitted data (`skippedPaths`).                                                           |
+| 6, 8 | Fixed             | Default `maxLength` 10,000 and `maxItems` 1,000 when the schema sets none.                                                           |
+| 7    | Fixed, opt-in     | `stripUnknownFields` (default off).                                                                                                  |
+| 9    | Fixed, opt-in     | `createAjv({ allowedUriSchemes })` (default off).                                                                                    |
+| 10   | Fixed             | `ui:autocomplete: "new-password"`.                                                                                                   |
+| 11   | Fixed             | Password fields never put the compared value in params or messages.                                                                  |
+| 12   | Fixed             | Unsafe integers stay text and fail with "Must be a whole number."                                                                    |
+| 17   | Fixed             | README example no longer logs data.                                                                                                  |
+| 20   | Open (dev only)   | Nothing ships; re-check when Jest or the RN preset update.                                                                           |
 
 Every fix has a unit test with the bad input. Public API changes are additive: `stripUnknownFields`, `ui:autocomplete`, `CreateAjvOptions`, `ParsedSchema.skippedPaths`, `isSafePattern`, `MAX_TEXT_LENGTH`, `MAX_ITEMS`. Behaviour changes: the default caps, dropped skipped-field values, and ignored unsafe patterns.

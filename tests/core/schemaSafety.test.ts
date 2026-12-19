@@ -36,6 +36,19 @@ describe('isSafePattern', () => {
     '^(?:a+)+$',
     '(a{1,})+',
     '(a{1,200})+',
+    '^(a|aa)+$',
+    '(a|a)*',
+    '^(\\d|\\d\\d)+$',
+    '(?:a|aa){2,}',
+    '^(x|xy|xyx)+$',
+    '^(a|ab|b)+$',
+    '(.|a)+',
+    '^(\\w|\\d)+$',
+    '^([a-c]|b)+$',
+    '^([a-c]|[b-d])+$',
+    '^(a|a?)+$',
+    '^(\\d{3}|\\d{4})+$',
+    '^(\\p{L}|\\p{Lu})+$',
     '(a+)+?',
     '(\\p{L}+)+',
   ])('rejects %s', (pattern) => {
@@ -59,6 +72,25 @@ describe('isSafePattern', () => {
     '^.*$',
     '^a+?b*?$',
     '^[\\]a]+$',
+    '^(a|b)+$',
+    '^(abc|abd)+$',
+    '^(ab|abc)+$',
+    '^(abc|ab)+$',
+    '^(\\w+\\.|\\w+@)+$',
+    '^(a|)+$',
+    '^(\\d|\\s)+$',
+    '^(?:jan|feb|mar)+$',
+    '^((ab)|c)+$',
+    '^((\\)|a)|b)+$',
+    '^a+|b+$',
+    '^(a)(\\1|b)+$',
+    '^([a-c]|[x-z])+$',
+    '^([a-c]|x)+$',
+    '^(\\p{L}|\\d)+$',
+    '^(a{2}?|b)+$',
+    '^([\\]a]|b)+$',
+    '^(😀|😁)+$',
+    '^(a|b|\\.)+$',
     '^\\p{L}+$',
     '^\\P{Lu}{2,}$',
     '^\\u{1F600}+$',
@@ -144,6 +176,18 @@ describe('hardenSchema', () => {
     const parsed = parse({ type: 'object', properties: { a: { type: 'string', pattern } } });
     expect(parsed.unsupported[0]?.message).toContain(`${'x'.repeat(57)}...`);
     expect(parsed.unsupported[0]?.message).not.toContain(pattern);
+  });
+
+  it('drops an overlapping-alternation pattern that would stall validation', () => {
+    const parsed = parse({
+      type: 'object',
+      properties: { name: { type: 'string', pattern: '^(a|aa)+$' } },
+    });
+    const started = Date.now();
+    const result = validate(parsed.validationSchema, { name: `${'a'.repeat(45)}!` });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(result.valid).toBe(true);
+    expect(parsed.unsupported[0]).toEqual(expect.objectContaining({ kind: 'unsafe-pattern' }));
   });
 
   it('drops a pattern that does not compile instead of letting Ajv throw', () => {

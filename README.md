@@ -368,10 +368,11 @@ describe a form: nothing in it is run, and it is checked before it is shown.
   rendered (`schema-too-complex`). Text with no `maxLength` is capped at 10,000 characters and
   arrays with no `maxItems` at 1,000 (`MAX_TEXT_LENGTH`, `MAX_ITEMS`). Set your own limits in
   the schema to change them.
-- **Patterns.** A `pattern` that does not compile, is longer than 1,000 characters, or nests
-  unbounded repeats such as `(a+)+` is ignored with a warning (`unsafe-pattern`), so it cannot
-  freeze the app. The check is a heuristic and does not find every slow pattern (for example
-  `(a|aa)+`); do not accept patterns from sources you do not trust.
+- **Patterns.** A `pattern` that does not compile, is longer than 1,000 characters, nests
+  unbounded repeats such as `(a+)+`, or repeats a group whose branches can match the same text
+  such as `(a|aa)+` is ignored with a warning (`unsafe-pattern`), so it cannot freeze the app.
+  The check is a heuristic and does not find every slow pattern (for example one hidden in a
+  nested group, `((a|aa))+`); do not accept patterns from sources you do not trust.
 - **Broken schemas.** If a schema cannot be compiled, the form blocks submit with one error
   and logs one warning without the input.
 - **Unknown fields.** Keys in `formData` that are not fields pass through by default. Set
