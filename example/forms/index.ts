@@ -169,8 +169,7 @@ export const survey: TestForm = {
         uniqueItems: true,
       },
     },
-    if: { properties: { country: { const: 'CA' } } },
-    then: { required: ['postal'] },
+    patternProperties: { '^x-': { type: 'string' } },
   },
   formData: { name: 'Prefilled', legacyId: 77 },
 };

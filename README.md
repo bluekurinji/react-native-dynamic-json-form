@@ -341,14 +341,42 @@ Draft 2020-12, validated by Ajv with `ajv-formats`.
 | Choices   | `enum`, or `oneOf` / `anyOf` of `{ const, title }`                                                                                                                                      |
 | Arrays    | `items` with `enum` or `oneOf` / `anyOf` of `const` (a multiselect), `minItems`, `maxItems`, `uniqueItems`                                                                              |
 | Objects   | `additionalProperties: false` (extra keys are left out of the submitted data)                                                                                                           |
+| Branches  | `if` / `then` / `else`, `dependentSchemas`, and `allOf` entries that hold them (see below)                                                                                              |
 
 Every keyword Ajv knows is still checked on submit, even ones that change nothing on screen;
 messages for the common ones are in plain English and can be replaced with
 `ui:errorMessages` or `translateError`.
 
+### Conditional fields
+
+Fields that `then`, `else` or a `dependentSchemas` entry adds are shown only while their
+condition holds, using the values on screen, and a field those branches list in `required` is
+required only then. Branches can nest and can use `$ref` to local definitions.
+
+```ts
+const schema = {
+  type: 'object',
+  required: ['country'],
+  properties: { country: { type: 'string' } },
+  if: { properties: { country: { const: 'US' } }, required: ['country'] },
+  then: { properties: { zip: { type: 'string', pattern: '^[0-9]{5}$' } }, required: ['zip'] },
+};
+```
+
+The whole schema is still checked by Ajv, so a hidden field can never be used to slip a bad
+value past a rule. Hidden fields are left out of validation and of the submitted data, but the
+form keeps what was typed, so it comes back if the condition holds again. Limits:
+
+- Branch fields come after the other fields; `ui:order` does not move them.
+- `if` must be a schema object (`if: true` is reported and adds no fields), and only `allOf`
+  entries that hold `if` or `dependentSchemas` are read for fields.
+- A field that two branches both add is shown from the first one; the other is reported.
+- `getValues()` and `onChange` still report the values of hidden fields; `onSubmit` does not.
+- `dependentRequired` is checked on submit but does not change which fields are shown.
+
 ### Schema features that are not supported yet
 
-Conditional fields (`if`/`then`/`else`, `dependentSchemas`), objects inside arrays, arrays of
+Objects inside arrays, arrays of
 free values (only arrays of choices are), file upload, and remote `$ref` are not rendered. A schema that uses them still
 works: the form shows every field it can, skips the rest, and for each one
 

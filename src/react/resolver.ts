@@ -4,6 +4,7 @@ import type {
   FieldValues,
   Resolver,
 } from 'react-hook-form';
+import { applyConditions } from '../core/conditions';
 import { mapErrors } from '../core/mapErrors';
 import { WARNING_PREFIX } from '../core/parseSchema';
 import type {
@@ -13,7 +14,7 @@ import type {
   MappedErrors,
   TranslateError,
 } from '../core/types';
-import { isPlainObject, resolvePointer } from '../core/utils';
+import { isPlainObject, removePath, resolvePointer } from '../core/utils';
 import { getSharedValidator, type Validator } from '../core/validate';
 
 export interface SchemaResolverOptions {
@@ -69,6 +70,8 @@ export function createSchemaResolver(options: SchemaResolverOptions): Resolver {
   return (values) => {
     let cleaned = cleanValues(values);
     for (const path of skippedPaths) cleaned = removePath(cleaned, path);
+    // Values of fields the current answers hide are not validated and never submitted.
+    cleaned = applyConditions(fields, cleaned, validationSchema, validator).values;
     if (fieldPaths) cleaned = keepPaths(cleaned, fieldPaths);
     const data = pruneValues(cleaned, validationSchema);
     let result: ReturnType<Validator['validate']>;
@@ -207,20 +210,6 @@ function deref(node: JSONSchema, root: JSONSchema): JSONSchema | undefined {
     current = { ...target, ...siblings };
   }
   return current;
-}
-
-/** A copy of `values` without the value at `path`. */
-function removePath(
-  values: Record<string, unknown>,
-  path: readonly string[],
-): Record<string, unknown> {
-  const [head, ...rest] = path;
-  if (head === undefined || !Object.prototype.hasOwnProperty.call(values, head)) return values;
-  const child = values[head];
-  if (rest.length === 0) {
-    return Object.fromEntries(Object.entries(values).filter(([key]) => key !== head));
-  }
-  return isPlainObject(child) ? { ...values, [head]: removePath(child, rest) } : values;
 }
 
 /** A copy of `values` with only the values at the given paths. */

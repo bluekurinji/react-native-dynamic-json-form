@@ -543,69 +543,23 @@ describe('parseSchema: other skipped fields', () => {
 });
 
 describe('parseSchema: ignored keywords keep the fields', () => {
-  it('ignores if/then/else and still renders every property', () => {
+  it('reports an if that is not a schema object and adds no fields', () => {
     const { fields, unsupported, validationSchema } = parse({
       type: 'object',
-      properties: { country: { type: 'string' }, state: { type: 'string' } },
-      if: { properties: { country: { const: 'US' } } },
-      then: { required: ['state'] },
-      else: { properties: { postcode: { type: 'string' } } },
+      properties: { a: { type: 'string' } },
+      if: true as unknown as JSONSchema,
+      then: { properties: { b: { type: 'string' } } },
     });
-    expect(fields.map((f) => f.name)).toEqual(['country', 'state']);
+    expect(fields.map((f) => f.name)).toEqual(['a']);
     expect(unsupported).toEqual([
       {
         kind: 'conditional',
         action: 'ignored-keyword',
-        schemaPath: '',
-        message: 'Ignored if/then/else at /: conditional fields are not supported yet.',
+        schemaPath: '/if',
+        message: 'Ignored if/then/else at /: "if" must be a schema object, so no fields are added.',
       },
     ]);
-    expect(validationSchema).not.toHaveProperty('if');
-    expect(validationSchema).not.toHaveProperty('then');
-    expect(validationSchema).not.toHaveProperty('else');
-  });
-
-  it.each([['then'], ['else']])('reports a %s without an if', (keyword) => {
-    const { unsupported } = parse({
-      type: 'object',
-      properties: { a: { type: 'string' } },
-      [keyword]: { required: ['a'] },
-    });
-    expect(unsupported[0]?.kind).toBe('conditional');
-  });
-
-  it('reports conditionals inside a nested object at its path', () => {
-    const { unsupported, validationSchema } = parse({
-      type: 'object',
-      properties: {
-        address: {
-          type: 'object',
-          properties: { city: { type: 'string' } },
-          if: { required: ['city'] },
-          then: { required: ['city'] },
-        },
-      },
-    });
-    expect(unsupported[0]).toMatchObject({
-      kind: 'conditional',
-      schemaPath: '/properties/address',
-    });
-    expect(validationSchema.properties?.address).not.toHaveProperty('if');
-  });
-
-  it('ignores dependentSchemas', () => {
-    const { fields, unsupported, validationSchema } = parse({
-      type: 'object',
-      properties: { card: { type: 'string' }, billing: { type: 'string' } },
-      dependentSchemas: { card: { required: ['billing'] } },
-    });
-    expect(fields).toHaveLength(2);
-    expect(unsupported[0]).toMatchObject({
-      kind: 'dependent-schemas',
-      action: 'ignored-keyword',
-      schemaPath: '/dependentSchemas',
-    });
-    expect(validationSchema).not.toHaveProperty('dependentSchemas');
+    expect(validationSchema).toHaveProperty('then');
   });
 
   it.each<[string, JSONSchema]>([
@@ -754,14 +708,13 @@ describe('parseSchema: reporting', () => {
       a: { type: 'string' },
       file: { type: 'string', format: 'binary' },
     },
-    if: { required: ['a'] },
-    then: { required: ['a'] },
+    patternProperties: { '^x-': { type: 'string' } },
   };
 
   it('warns once per problem with the library prefix', () => {
     const { warnings } = parse(schema);
     expect(warnings).toEqual([
-      `${WARNING_PREFIX} Ignored if/then/else at /: conditional fields are not supported yet.`,
+      `${WARNING_PREFIX} Ignored additionalProperties/patternProperties schemas at /: properties with free-form names cannot be shown yet.`,
       `${WARNING_PREFIX} Skipped field "file" (/properties/file): file upload is not supported yet.`,
     ]);
   });
@@ -771,7 +724,7 @@ describe('parseSchema: reporting', () => {
     const { unsupported } = parse(schema, {}, { onUnsupported });
     expect(onUnsupported.mock.calls.map(([f]) => f)).toEqual(unsupported);
     expect(unsupported.map((f) => [f.kind, f.action])).toEqual([
-      ['conditional', 'ignored-keyword'],
+      ['additional-properties', 'ignored-keyword'],
       ['file-upload', 'skipped-field'],
     ]);
     expect(unsupported[1]).toEqual({

@@ -11,7 +11,7 @@ tags: [forms]
 - scrollUntilVisible: { element: { id: unsupported } }
 - assertVisible: { id: unsupported, text: 'Skipped: \d+' }
 
-# Skipped rules (required array, if/then) and the extra prefilled key do not block submit.
+# Skipped rules (required array, patternProperties) and the extra prefilled key do not block submit.
 - runFlow: { file: subflows/pick.yaml, env: { FIELD: country, LABEL: 'CA', DIRECTION: UP } }
 - runFlow: subflows/submit.yaml
 - assertVisible: { id: status, text: 'Submitted' }
