@@ -219,6 +219,41 @@ describe('mapErrors: messages', () => {
   });
 });
 
+describe('mapErrors: secrets stay out of messages', () => {
+  const schema: JSONSchema = {
+    type: 'object',
+    properties: {
+      pin: { type: 'string', format: 'password', const: 'letmein' },
+      code: { type: 'string', const: 'public' },
+    },
+  };
+  const bad = { pin: 'wrong', code: 'wrong' };
+
+  it('does not put the value a password must equal in the message or params', () => {
+    const { fields } = errorsFor(schema, bad);
+    expect(fields.pin?.message).toBe('Does not match.');
+    expect(JSON.stringify(fields.pin)).not.toContain('letmein');
+    expect(fields.code?.message).toBe('Must be public.');
+  });
+
+  it('does not fill {allowedValue} for a password, nor reach translateError', () => {
+    const translateError = jest.fn(() => undefined);
+    const ui: UiSchema = { pin: { 'ui:errorMessages': { const: 'Expected {allowedValue}' } } };
+    expect(errorsFor(schema, bad, ui).fields.pin?.message).toBe('Expected {allowedValue}');
+    errorsFor(schema, bad, undefined, { translateError });
+    expect(JSON.stringify(translateError.mock.calls)).not.toContain('letmein');
+  });
+
+  it('treats ui:widget password as a secret too', () => {
+    const { fields } = errorsFor(
+      { type: 'object', properties: { pin: { type: 'string', const: 'letmein' } } },
+      { pin: 'x' },
+      { pin: { 'ui:widget': 'password' } },
+    );
+    expect(JSON.stringify(fields.pin)).not.toContain('letmein');
+  });
+});
+
 describe('defaultErrorMessage', () => {
   it.each<[string, Record<string, unknown>, string]>([
     ['required', { missingProperty: 'a' }, 'This field is required.'],
@@ -245,6 +280,7 @@ describe('defaultErrorMessage', () => {
     ['anyOf', {}, 'Choose one of the allowed options.'],
     ['const', { allowedValue: 'yes' }, 'Must be yes.'],
     ['const', { allowedValue: true }, 'Must be true.'],
+    ['const', {}, 'Does not match.'],
     ['minItems', { limit: 1 }, 'Choose at least 1 item.'],
     ['minItems', { limit: 2 }, 'Choose at least 2 items.'],
     ['maxItems', { limit: 3 }, 'Choose at most 3 items.'],

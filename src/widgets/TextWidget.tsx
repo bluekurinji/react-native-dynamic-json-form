@@ -1,4 +1,5 @@
 import { TextInput, type TextInputProps } from 'react-native';
+import { MAX_TEXT_LENGTH } from '../core/schemaSafety';
 import {
   ariaState,
   FieldShell,
@@ -79,9 +80,11 @@ export function TextBox(props: WidgetProps & { variant: TextVariant | undefined 
   } = props;
   const a11y = useFieldAccessibility({ required, description, help, error });
   const variant: TextInputProps = props.variant ? VARIANTS[props.variant] : {};
+  const newPassword =
+    props.variant === 'password' && props.field.ui['ui:autocomplete'] === 'new-password';
   const inactive = disabled || readonly;
   const text = toDisplayText(value);
-  const maxLength = typeof schema.maxLength === 'number' ? schema.maxLength : undefined;
+  const maxLength = typeof schema.maxLength === 'number' ? schema.maxLength : MAX_TEXT_LENGTH;
   const style = inputStyle(theme, Boolean(error), inactive);
 
   return (
@@ -97,6 +100,7 @@ export function TextBox(props: WidgetProps & { variant: TextVariant | undefined 
     >
       <TextInput
         {...variant}
+        {...(newPassword ? { autoComplete: 'new-password', textContentType: 'newPassword' } : {})}
         ref={inputRef}
         testID={`${name}-input`}
         value={text}

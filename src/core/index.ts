@@ -9,7 +9,14 @@ export {
 } from './chooseWidget';
 export type { WidgetInput } from './chooseWidget';
 export { createAjv, createValidator, getSharedValidator, validate } from './validate';
-export type { ErrorObject, ValidationResult, Validator, ValidatorOptions } from './validate';
+export type {
+  CreateAjvOptions,
+  ErrorObject,
+  ValidationResult,
+  Validator,
+  ValidatorOptions,
+} from './validate';
+export { isSafePattern, MAX_ITEMS, MAX_TEXT_LENGTH } from './schemaSafety';
 export { mapErrors, defaultErrorMessage, interpolate } from './mapErrors';
 export type { MapErrorsOptions } from './mapErrors';
 export { getDefaultValues } from './defaults';

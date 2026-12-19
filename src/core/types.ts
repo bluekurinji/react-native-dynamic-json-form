@@ -59,6 +59,11 @@ export interface UiFieldOptions {
   'ui:disabled'?: boolean;
   'ui:readonly'?: boolean;
   'ui:autofocus'?: boolean;
+  /**
+   * For a password field: `new-password` when the user is choosing a password (sign-up, change
+   * password), so the system can suggest one. Defaults to `current-password`.
+   */
+  'ui:autocomplete'?: 'current-password' | 'new-password';
 }
 
 /**
@@ -160,7 +165,9 @@ export type UnsupportedFeatureKind =
   | 'null-type'
   | 'invalid-name'
   | 'schema-version'
-  | 'root-not-object';
+  | 'root-not-object'
+  | 'schema-too-complex'
+  | 'unsafe-pattern';
 
 /** A part of the schema the form cannot render yet. */
 export interface UnsupportedFeature {

@@ -38,39 +38,34 @@ const uiSchema: UiSchema = {
 };
 
 export function BookingForm() {
-  return (
-    <SchemaForm
-      schema={schema}
-      uiSchema={uiSchema}
-      onSubmit={(data) => console.log('valid data', data)}
-    />
-  );
+  return <SchemaForm schema={schema} uiSchema={uiSchema} onSubmit={(data) => save(data)} />;
 }
 ```
 
 ### Props
 
-| Prop             | Type                                               | Description                                                        |
-| ---------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
-| `schema`         | `JSONSchema`                                       | The JSON Schema (required). The root must be an object.            |
-| `onSubmit`       | `(data) => unknown`                                | Called only with valid data (required). May return a promise.      |
-| `uiSchema`       | `UiSchema`                                         | Widget choice, order, placeholders, help, custom messages (below). |
-| `formData`       | `object`                                           | Initial values; schema `default`s fill the rest.                   |
-| `onChange`       | `(data, errors) => void`                           | Called with the values and mapped errors when they change.         |
-| `onError`        | `(errors) => void`                                 | Called when submit is blocked by errors.                           |
-| `widgets`        | `Widgets`                                          | Replace built-in widgets or add your own (see Custom widgets).     |
-| `preferences`    | `Preferences`                                      | The user's preferred controls, large text and layout (see below).  |
-| `layout`         | `'full' \| 'steps-vertical' \| 'steps-horizontal'` | Force a layout; by default the user's choice (see Layouts).        |
-| `theme`          | `ThemeProp`                                        | Colours, spacing, font sizes, radius; `light`/`dark` per mode.     |
-| `colorScheme`    | `'light' \| 'dark'`                                | Force a mode; by default the form follows the device.              |
-| `submitLabel`    | `string`                                           | The submit button's label. Default `'Submit'`.                     |
-| `hideSubmit`     | `boolean`                                          | Hide the submit button, to place your own and call `ref.submit()`. |
-| `disabled`       | `boolean`                                          | Disable every field and the submit button.                         |
-| `style`          | `StyleProp<ViewStyle>`                             | Style of the form's outer view.                                    |
-| `validator`      | `Validator`                                        | Your own Ajv validator, for example with extra formats.            |
-| `translateError` | `(input) => string \| undefined`                   | Your own error messages, for example in another language.          |
-| `onUnsupported`  | `(feature) => void`                                | Called for each part of the schema that cannot be shown.           |
-| `warn`           | `boolean`                                          | Set to `false` to stop console warnings. Default `true`.           |
+| Prop                 | Type                                               | Description                                                            |
+| -------------------- | -------------------------------------------------- | ---------------------------------------------------------------------- |
+| `schema`             | `JSONSchema`                                       | The JSON Schema (required). The root must be an object.                |
+| `onSubmit`           | `(data) => unknown`                                | Called only with valid data (required). May return a promise.          |
+| `uiSchema`           | `UiSchema`                                         | Widget choice, order, placeholders, help, custom messages (below).     |
+| `formData`           | `object`                                           | Initial values; schema `default`s fill the rest.                       |
+| `onChange`           | `(data, errors) => void`                           | Called with the values and mapped errors when they change.             |
+| `onError`            | `(errors) => void`                                 | Called when submit is blocked by errors.                               |
+| `widgets`            | `Widgets`                                          | Replace built-in widgets or add your own (see Custom widgets).         |
+| `preferences`        | `Preferences`                                      | The user's preferred controls, large text and layout (see below).      |
+| `layout`             | `'full' \| 'steps-vertical' \| 'steps-horizontal'` | Force a layout; by default the user's choice (see Layouts).            |
+| `theme`              | `ThemeProp`                                        | Colours, spacing, font sizes, radius; `light`/`dark` per mode.         |
+| `colorScheme`        | `'light' \| 'dark'`                                | Force a mode; by default the form follows the device.                  |
+| `submitLabel`        | `string`                                           | The submit button's label. Default `'Submit'`.                         |
+| `hideSubmit`         | `boolean`                                          | Hide the submit button, to place your own and call `ref.submit()`.     |
+| `disabled`           | `boolean`                                          | Disable every field and the submit button.                             |
+| `style`              | `StyleProp<ViewStyle>`                             | Style of the form's outer view.                                        |
+| `validator`          | `Validator`                                        | Your own Ajv validator, for example with extra formats.                |
+| `translateError`     | `(input) => string \| undefined`                   | Your own error messages, for example in another language.              |
+| `onUnsupported`      | `(feature) => void`                                | Called for each part of the schema that cannot be shown.               |
+| `warn`               | `boolean`                                          | Set to `false` to stop console warnings. Default `true`.               |
+| `stripUnknownFields` | `boolean`                                          | Submit only the fields the form shows (see Security). Default `false`. |
 
 A ref (`SchemaFormRef`) gives `submit()`, `reset(values?)` and `getValues()`. For full
 control over placement, the `useSchemaForm` hook returns the React Hook Form instance and the
@@ -91,6 +86,7 @@ Keys mirror the schema's properties (nested objects nest). Each field takes:
 | `ui:disabled`      | Shown but not editable; the value is still submitted.             |
 | `ui:readonly`      | Shown but not editable (also from the schema's `readOnly`).       |
 | `ui:autofocus`     | Focus this field first.                                           |
+| `ui:autocomplete`  | On a password: `"new-password"` instead of `"current-password"`.  |
 | `ui:order`         | On an object: the order of its fields; `"*"` stands for the rest. |
 
 ### Widgets
@@ -360,7 +356,36 @@ works: the form shows every field it can, skips the rest, and for each one
 - calls `onUnsupported(feature)` if you pass it, with the kind, schema path, field name and a message.
 
 Skipped fields are not required and accept any value in `validationSchema`, and ignored
-keywords are removed from it, so a form is never blocked by a rule it cannot show.
+keywords are removed from it, so a form is never blocked by a rule it cannot show. The values
+of skipped fields are not submitted (`parseSchema` lists their paths in `skippedPaths`).
+
+## Security
+
+Treat the schema as code you trust. A schema from an untrusted source can still do no more than
+describe a form: nothing in it is run, and it is checked before it is shown.
+
+- **Limits.** A schema nested deeper than 100 levels or with more than 20,000 parts is not
+  rendered (`schema-too-complex`). Text with no `maxLength` is capped at 10,000 characters and
+  arrays with no `maxItems` at 1,000 (`MAX_TEXT_LENGTH`, `MAX_ITEMS`). Set your own limits in
+  the schema to change them.
+- **Patterns.** A `pattern` that does not compile, is longer than 1,000 characters, or nests
+  unbounded repeats such as `(a+)+` is ignored with a warning (`unsafe-pattern`), so it cannot
+  freeze the app. The check is a heuristic and does not find every slow pattern (for example
+  `(a|aa)+`); do not accept patterns from sources you do not trust.
+- **Broken schemas.** If a schema cannot be compiled, the form blocks submit with one error
+  and logs one warning without the input.
+- **Unknown fields.** Keys in `formData` that are not fields pass through by default. Set
+  `stripUnknownFields` to submit only what the form shows.
+- **Links.** `format: "uri"` accepts any scheme, such as `javascript:`. If you open or render
+  the value, create the validator with `createAjv({ allowedUriSchemes: ['https', 'mailto'] })`
+  and pass it as `validator`.
+- **Passwords.** Password fields hide the text, turn off autocorrect and capitalisation, and
+  ask the system for a saved password (`ui:autocomplete: "new-password"` for a new one). Their
+  value is never put in an error message. The form does not store or log values; do not log
+  what `onSubmit` receives, and keep secrets out of AsyncStorage (use Keychain or Keystore).
+- **Custom validators.** `createAjv` keeps `allErrors: true`, which reports every failure and
+  is slower on hostile input; pass `allErrors: false` to stop at the first.
+- **Validate again on the server.** Checks on the device can be bypassed.
 
 ## Development
 

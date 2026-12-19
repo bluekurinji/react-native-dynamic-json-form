@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { MAX_TEXT_LENGTH } from '../../src/core/schemaSafety';
 import { TextWidget } from '../../src/widgets/TextWidget';
 import { widgetProps } from './helpers';
 
@@ -82,6 +83,34 @@ describe('TextWidget', () => {
   ])('stands in for %s', async (widget, prop, expected) => {
     await render(<TextWidget {...widgetProps({ widget })} />);
     expect(screen.getByTestId('field-input').props[prop]).toBe(expected);
+  });
+
+  it('limits text to MAX_TEXT_LENGTH when the schema sets no maxLength', async () => {
+    await render(<TextWidget {...widgetProps()} />);
+    expect(screen.getByTestId('field-input').props.maxLength).toBe(MAX_TEXT_LENGTH);
+  });
+
+  it('hides a password, keeps it out of autocorrect, and offers current-password by default', async () => {
+    await render(<TextWidget {...widgetProps({ widget: 'password' })} />);
+    const props = screen.getByTestId('field-input').props;
+    expect(props).toMatchObject({
+      secureTextEntry: true,
+      autoCorrect: false,
+      autoCapitalize: 'none',
+      autoComplete: 'current-password',
+      textContentType: 'password',
+    });
+  });
+
+  it('asks for a new password when ui:autocomplete says so', async () => {
+    const base = widgetProps({ widget: 'password' });
+    const field = { ...base.field, ui: { 'ui:autocomplete': 'new-password' as const } };
+    await render(<TextWidget {...base} field={field} />);
+    expect(screen.getByTestId('field-input').props).toMatchObject({
+      secureTextEntry: true,
+      autoComplete: 'new-password',
+      textContentType: 'newPassword',
+    });
   });
 
   it('uses maxLength, placeholder and autofocus', async () => {

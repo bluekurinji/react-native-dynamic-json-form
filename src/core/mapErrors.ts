@@ -1,4 +1,5 @@
 import type { ErrorObject } from 'ajv';
+import { chooseWidget } from './chooseWidget';
 import type { FieldDescriptor, FieldError, MappedErrors, TranslateError } from './types';
 import { isPlainObject, unescapePointer } from './utils';
 
@@ -75,7 +76,9 @@ export function defaultErrorMessage(keyword: string, params: Record<string, unkn
     case 'anyOf':
       return 'Choose one of the allowed options.';
     case 'const':
-      return `Must be ${formatValue(params.allowedValue)}.`;
+      return params.allowedValue === undefined
+        ? 'Does not match.'
+        : `Must be ${formatValue(params.allowedValue)}.`;
     case 'minItems':
       return `Choose at least ${formatValue(limit)} ${plural(limit, 'item')}.`;
     case 'maxItems':
@@ -131,7 +134,7 @@ function toFieldError(
   field: FieldDescriptor | undefined,
   options: MapErrorsOptions,
 ): FieldError {
-  const params = error.params as Record<string, unknown>;
+  const params = scrubParams(error.params as Record<string, unknown>, field);
   const custom = customMessage(field, error.keyword);
   if (custom !== undefined) {
     return { keyword: error.keyword, message: interpolate(custom, params), params };
@@ -145,6 +148,21 @@ function toFieldError(
     defaultMessage,
   });
   return { keyword: error.keyword, message: translated ?? defaultMessage, params };
+}
+
+/**
+ * A password field's `const` and `enum` params hold the secret it is compared with, and
+ * would end up in the message, the error object and the logs. They are dropped.
+ */
+function scrubParams(
+  params: Record<string, unknown>,
+  field: FieldDescriptor | undefined,
+): Record<string, unknown> {
+  if (!field || chooseWidget(field) !== 'password') return params;
+  const rest = { ...params };
+  delete rest.allowedValue;
+  delete rest.allowedValues;
+  return rest;
 }
 
 function customMessage(field: FieldDescriptor | undefined, keyword: string): string | undefined {

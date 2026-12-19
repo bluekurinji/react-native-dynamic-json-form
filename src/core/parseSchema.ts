@@ -10,6 +10,7 @@ import type {
   UnsupportedFeatureKind,
 } from './types';
 import { escapePointer, humanize, isPlainObject, resolvePointer } from './utils';
+import { hardenSchema, isTooComplex, MAX_SCHEMA_DEPTH, MAX_SCHEMA_NODES } from './schemaSafety';
 
 export const WARNING_PREFIX = '[react-native-dynamic-json-form]';
 
@@ -43,6 +44,11 @@ export interface ParsedSchema {
    * form is never blocked by a rule for something it cannot show.
    */
   validationSchema: JSONSchema;
+  /**
+   * Paths (as arrays of keys) of the fields that were skipped. The validation schema accepts
+   * anything there, so a form should drop any value at these paths before submitting.
+   */
+  skippedPaths: string[][];
 }
 
 interface Problem {
@@ -53,6 +59,7 @@ interface Problem {
 interface Context {
   root: JSONSchema;
   unsupported: UnsupportedFeature[];
+  skippedPaths: string[][];
   options: ParseOptions;
 }
 
@@ -89,12 +96,23 @@ export function parseSchema(
   options: ParseOptions = {},
 ): ParsedSchema {
   const root: JSONSchema = isPlainObject(schema) ? schema : {};
-  const ctx: Context = { root, unsupported: [], options };
+  const ctx: Context = { root, unsupported: [], skippedPaths: [], options };
   const empty = (): ParsedSchema => ({
     fields: [],
     unsupported: ctx.unsupported,
     validationSchema: {},
+    skippedPaths: [],
   });
+
+  if (isTooComplex(schema)) {
+    report(ctx, {
+      kind: 'schema-too-complex',
+      action: 'skipped-field',
+      schemaPath: '',
+      message: `Skipped the whole form: the schema is nested more than ${MAX_SCHEMA_DEPTH} levels deep or has more than ${MAX_SCHEMA_NODES} parts.`,
+    });
+    return empty();
+  }
 
   if (typeof root.$schema === 'string' && !isDraft202012(root.$schema)) {
     report(ctx, {
@@ -136,7 +154,26 @@ export function parseSchema(
   }
   delete validation.$schema;
   delete validation.$id;
-  return { fields, unsupported: ctx.unsupported, validationSchema: validation };
+  const safe = hardenSchema(validation, {
+    unsafePattern: (schemaPath, pattern) => {
+      report(ctx, {
+        kind: 'unsafe-pattern',
+        action: 'ignored-keyword',
+        schemaPath,
+        message: `Ignored the pattern at ${schemaPath} (${describePattern(pattern)}): it is invalid or could make validation very slow.`,
+      });
+    },
+  });
+  return {
+    fields,
+    unsupported: ctx.unsupported,
+    validationSchema: safe,
+    skippedPaths: ctx.skippedPaths,
+  };
+}
+
+function describePattern(pattern: string): string {
+  return pattern.length > 60 ? `${pattern.slice(0, 57)}...` : pattern;
 }
 
 /**
@@ -250,6 +287,7 @@ function walkObject(
       });
       nextProperties[key] = {};
       skipped.add(key);
+      ctx.skippedPaths.push(input.path);
       continue;
     }
     fields.push(...outcome.fields);

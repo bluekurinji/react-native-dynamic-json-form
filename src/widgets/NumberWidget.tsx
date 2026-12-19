@@ -10,15 +10,19 @@ import {
 import type { WidgetProps } from './types';
 
 const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+const WHOLE = /^[-+]?\d+$/;
 
 /**
  * Text to value: empty gives `undefined`, a number gives a number, and anything else stays
- * text, so validation reports "Must be a number." instead of silently dropping it.
+ * text, so validation reports "Must be a number." instead of silently dropping it. A whole
+ * number too big to be exact (beyond 2^53 - 1) also stays text, rather than being rounded.
  */
 export function parseNumber(text: string): unknown {
   const trimmed = text.trim();
   if (trimmed === '') return undefined;
-  return NUMBER.test(trimmed) && Number.isFinite(Number(trimmed)) ? Number(trimmed) : text;
+  if (!NUMBER.test(trimmed) || !Number.isFinite(Number(trimmed))) return text;
+  if (WHOLE.test(trimmed) && !Number.isSafeInteger(Number(trimmed))) return text;
+  return Number(trimmed);
 }
 
 /**

@@ -28,13 +28,27 @@ export interface ValidatorOptions {
   cacheSize?: number;
 }
 
+export interface CreateAjvOptions extends Options {
+  /**
+   * Only accept `format: "uri"` values whose scheme is in this list, for example
+   * `['https', 'mailto']`. Without it Ajv accepts any scheme, including `javascript:` and
+   * `file:`. Case does not matter, and the list is not part of Ajv's own options.
+   */
+  allowedUriSchemes?: readonly string[];
+}
+
 /**
  * An Ajv instance for draft 2020-12 with every error reported, ajv-formats added, and a
  * `multipleOf` that is exact for decimal numbers (see isMultipleOf).
+ *
+ * `allErrors` is on so a form can show every problem at once. Ajv's own security notes
+ * advise turning it off for schemas you do not trust, so pass `{ allErrors: false }` then.
  */
-export function createAjv(options: Options = {}): Ajv2020 {
-  const ajv = new Ajv2020({ allErrors: true, strict: false, ...options });
+export function createAjv(options: CreateAjvOptions = {}): Ajv2020 {
+  const { allowedUriSchemes, ...ajvOptions } = options;
+  const ajv = new Ajv2020({ allErrors: true, strict: false, ...ajvOptions });
   addFormats(ajv);
+  if (allowedUriSchemes) restrictUriSchemes(ajv, allowedUriSchemes);
   // Ajv reads a function keyword's errors from the function itself.
   const multipleOf: KeywordValidate = (divisor, data) => {
     if (isMultipleOf(data, divisor)) return true;
@@ -56,6 +70,20 @@ export function createAjv(options: Options = {}): Ajv2020 {
     validate: multipleOf,
   });
   return ajv;
+}
+
+/** Makes the `uri` format also require one of the schemes. */
+function restrictUriSchemes(ajv: Ajv2020, schemes: readonly string[]): void {
+  const allowed = new Set(schemes.map((scheme) => scheme.toLowerCase().replace(/:$/, '')));
+  // ajv-formats installs `uri` as a function in its default (full) mode.
+  const isUri = ajv.formats.uri as (value: string) => boolean;
+  ajv.addFormat('uri', {
+    type: 'string',
+    validate: (value: string) => {
+      const scheme = value.slice(0, value.indexOf(':')).toLowerCase();
+      return isUri(value) && allowed.has(scheme);
+    },
+  });
 }
 
 /**

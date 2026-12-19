@@ -6,6 +6,7 @@ import {
   cleanValues,
   createSchemaResolver,
   fromHookErrors,
+  INVALID_SCHEMA_MESSAGE,
   pruneValues,
   toHookErrors,
 } from '../../src/react/resolver';
@@ -25,6 +26,24 @@ const parsed = parseSchema(schema, { from: { 'ui:errorMessages': { pattern: 'Use
 const options = {} as ResolverOptions<Record<string, unknown>>;
 
 describe('createSchemaResolver', () => {
+  it('gives a root error, not a throw, when Ajv cannot compile the schema', async () => {
+    const warn = jest.spyOn(globalThis.console, 'warn').mockImplementation(() => undefined);
+    const bad: JSONSchema = {
+      type: 'object',
+      properties: { secret: { type: 'not-a-type' as never } },
+    };
+    const resolver = createSchemaResolver({ fields: [], validationSchema: bad });
+    const result = await resolver({ secret: 'hunter2' }, undefined, options);
+    expect(result.values).toEqual({});
+    const root = (result.errors as { root?: { message?: string; type?: string } }).root;
+    expect(root?.type).toBe('schema');
+    expect(root?.message).toBe(INVALID_SCHEMA_MESSAGE);
+    await resolver({ secret: 'hunter2' }, undefined, options);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('hunter2');
+    warn.mockRestore();
+  });
+
   it('accepts a 2020-12 schema and returns cleaned values when valid', async () => {
     const resolver = createSchemaResolver(parsed);
     const result = await resolver(
@@ -198,5 +217,64 @@ describe('pruneValues', () => {
 
   it('leaves non-object values alone', () => {
     expect(pruneValues({ home: 'text', note: 'x' }, shape)).toEqual({ home: 'text', note: 'x' });
+  });
+});
+
+describe('createSchemaResolver: values the form does not show', () => {
+  const form: JSONSchema = {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      passport: { type: 'string', format: 'binary' },
+      address: {
+        type: 'object',
+        properties: {
+          city: { type: 'string' },
+          proof: { type: 'string', format: 'binary' },
+        },
+      },
+    },
+  };
+  const parsedForm = parseSchema(form, {}, { warn: false });
+
+  it('lists the skipped fields, with their full path', () => {
+    expect(parsedForm.skippedPaths).toEqual([['passport'], ['address', 'proof']]);
+  });
+
+  it('does not submit values for skipped fields, which no rule has checked', async () => {
+    const resolver = createSchemaResolver(parsedForm);
+    const result = await resolver(
+      { name: 'Ada', passport: 'x'.repeat(50), address: { city: 'Rome', proof: '<script>' } },
+      undefined,
+      options,
+    );
+    expect(result).toEqual({ values: { name: 'Ada', address: { city: 'Rome' } }, errors: {} });
+  });
+
+  it('keeps extra keys by default', async () => {
+    const resolver = createSchemaResolver(parsedForm);
+    const result = await resolver({ name: 'Ada', admin: true }, undefined, options);
+    expect(result.values).toEqual({ name: 'Ada', admin: true });
+  });
+
+  it('drops keys that are not fields when stripUnknownFields is on', async () => {
+    const resolver = createSchemaResolver({ ...parsedForm, stripUnknownFields: true });
+    const result = await resolver(
+      { name: 'Ada', admin: true, address: { city: 'Rome', role: 'root' }, 'a.b': 1 },
+      undefined,
+      options,
+    );
+    expect(result).toEqual({ values: { name: 'Ada', address: { city: 'Rome' } }, errors: {} });
+  });
+
+  it('keeps a field whose value is an object or list', async () => {
+    const tagged = parseSchema(
+      { type: 'object', properties: { tags: { type: 'array', items: { enum: ['a', 'b'] } } } },
+      {},
+      { warn: false },
+    );
+    const resolver = createSchemaResolver({ ...tagged, stripUnknownFields: true });
+    const result = await resolver({ tags: ['a'], other: 1 }, undefined, options);
+    expect(result.values).toEqual({ tags: ['a'] });
   });
 });

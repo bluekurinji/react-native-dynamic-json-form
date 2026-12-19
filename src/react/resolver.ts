@@ -5,6 +5,7 @@ import type {
   Resolver,
 } from 'react-hook-form';
 import { mapErrors } from '../core/mapErrors';
+import { WARNING_PREFIX } from '../core/parseSchema';
 import type {
   FieldDescriptor,
   FieldError,
@@ -20,6 +21,17 @@ export interface SchemaResolverOptions {
   fields: readonly FieldDescriptor[];
   /** parseSchema's `validationSchema`. */
   validationSchema: JSONSchema;
+  /**
+   * parseSchema's `skippedPaths`. Values at these paths are removed before validation, because
+   * the schema accepts anything there and the form never checked them.
+   */
+  skippedPaths?: readonly (readonly string[])[];
+  /**
+   * Remove every value that is not a rendered field before validating and submitting, so
+   * extra keys in `formData` (or set through `form.setValue`) never reach `onSubmit`.
+   * Defaults to false.
+   */
+  stripUnknownFields?: boolean;
   translateError?: TranslateError;
   /** Defaults to the shared validator, so each schema is compiled once per app. */
   validator?: Validator;
@@ -35,21 +47,42 @@ export interface SchemaRootError extends HookFieldError {
   formErrors?: FieldError[];
 }
 
+/** Shown for the whole form when the schema cannot be compiled. It never includes the schema or the input. */
+export const INVALID_SCHEMA_MESSAGE =
+  'This form cannot be validated because its schema is not valid.';
+
 /**
  * A React Hook Form resolver that validates with Ajv against the JSON Schema directly and
  * writes messages through mapErrors, so `ui:errorMessages` and `translateError` apply.
  *
  * Values are cleaned first (see cleanValues and pruneValues). On success React Hook Form
  * receives the cleaned values, which is what `onSubmit` gets. Errors for fields that are not rendered go
- * to `errors.root`, with the full list in `errors.root.formErrors`.
+ * to `errors.root`, with the full list in `errors.root.formErrors`. A schema Ajv cannot
+ * compile gives one root error instead of throwing.
  */
 export function createSchemaResolver(options: SchemaResolverOptions): Resolver {
-  const { fields, validationSchema, translateError } = options;
+  const { fields, validationSchema, translateError, skippedPaths = [] } = options;
   const validator = options.validator ?? getSharedValidator();
+  const fieldPaths = options.stripUnknownFields ? fields.map((f) => f.name.split('.')) : undefined;
+  let warned = false;
 
   return (values) => {
-    const data = pruneValues(cleanValues(values), validationSchema);
-    const result = validator.validate(validationSchema, data);
+    let cleaned = cleanValues(values);
+    for (const path of skippedPaths) cleaned = removePath(cleaned, path);
+    if (fieldPaths) cleaned = keepPaths(cleaned, fieldPaths);
+    const data = pruneValues(cleaned, validationSchema);
+    let result: ReturnType<Validator['validate']>;
+    try {
+      result = validator.validate(validationSchema, data);
+    } catch {
+      // Ajv throws on a schema it cannot compile. The message can quote the schema, so it is not shown.
+      if (!warned) {
+        warned = true;
+        console.warn(`${WARNING_PREFIX} ${INVALID_SCHEMA_MESSAGE}`);
+      }
+      const error: FieldError = { keyword: 'schema', message: INVALID_SCHEMA_MESSAGE, params: {} };
+      return { values: {}, errors: toHookErrors({ fields: {}, form: [error] }) };
+    }
     if (result.valid) return { values: data, errors: {} };
     const mapped = mapErrors(result.errors, fields, { translateError });
     return { values: {}, errors: toHookErrors(mapped) };
@@ -174,6 +207,42 @@ function deref(node: JSONSchema, root: JSONSchema): JSONSchema | undefined {
     current = { ...target, ...siblings };
   }
   return current;
+}
+
+/** A copy of `values` without the value at `path`. */
+function removePath(
+  values: Record<string, unknown>,
+  path: readonly string[],
+): Record<string, unknown> {
+  const [head, ...rest] = path;
+  if (head === undefined || !Object.prototype.hasOwnProperty.call(values, head)) return values;
+  const child = values[head];
+  if (rest.length === 0) {
+    return Object.fromEntries(Object.entries(values).filter(([key]) => key !== head));
+  }
+  return isPlainObject(child) ? { ...values, [head]: removePath(child, rest) } : values;
+}
+
+/** A copy of `values` with only the values at the given paths. */
+function keepPaths(
+  values: Record<string, unknown>,
+  paths: readonly (readonly string[])[],
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  const groups = new Map<string, string[][]>();
+  for (const [head, ...rest] of paths) {
+    if (head === undefined || !Object.prototype.hasOwnProperty.call(values, head)) continue;
+    groups.set(head, [...(groups.get(head) ?? []), rest]);
+  }
+  for (const [head, rests] of groups) {
+    const child = values[head];
+    const deeper = rests.filter((rest) => rest.length > 0);
+    result[head] =
+      rests.some((rest) => rest.length === 0) || !isPlainObject(child)
+        ? child
+        : keepPaths(child, deeper);
+  }
+  return result;
 }
 
 function clean(value: unknown): unknown {
